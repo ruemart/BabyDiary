@@ -54,6 +54,9 @@
       "detail": "Usually it is about {typical} hours. Young infants who skip a feed and are hard to wake should be seen by a doctor.",
       "title": "Last bottle {hours} hours ago"
     },
+    "longSinceMeal": {
+      "title": "Last meal {hours} hours ago"
+    },
     "noWetDiaper": {
       "detail": "Wet nappies are the most reliable sign that enough is getting through.",
       "detailTypical": "Usually there is one about every {hours} hours. Wet nappies are the most reliable sign that enough is getting through.",
@@ -146,6 +149,22 @@
     "sameAsLastWeek": "about the same as last week",
     "shorter": "shorter or the same height",
     "showsGrowth": "Shows whether intake keeps up",
+    "solids": "Solids",
+    "solidsAcceptance": "{liked} liked · {okay} so-so · {refused} refused",
+    "solidsCell": "{date}: {detail}",
+    "solidsDishMeta": "given {n}× · first on {date}",
+    "solidsDishMetaOne": "given once, on {date}",
+    "solidsDishes": "Dishes",
+    "solidsLead": "One row per meal, one bar per day. Taller means more spoons; dark means given in portions. It shows which meal has been solids since when — and how the amount grows.",
+    "solidsLegendPortions": "portions",
+    "solidsLegendRefused": "refused",
+    "solidsLegendSpoons": "spoons",
+    "solidsNotOnList": "no longer on the list",
+    "solidsNothing": "{date}: nothing",
+    "solidsRowSummary": "{meal}: on {days} of {total} days, since {date}",
+    "solidsSince": "since {date}",
+    "solidsTopUp": "After the {meal} there was a bottle of {now} ml on average lately; in the first week it was {start} ml.",
+    "solidsTopUpNone": "After the {meal} there has been no bottle lately — in the first week it was still {start} ml.",
     "tiles": "Key figures",
     "title": "Charts",
     "weight": "Weight",
@@ -213,6 +232,7 @@
     "note": "Note",
     "photo": "Photo",
     "sleep": "Sleep",
+    "solids": "Solids",
     "supply": "Purchase"
   },
   "feed": {
@@ -229,6 +249,7 @@
     "factsDiapers": "1 nappy | {n} nappies",
     "factsFeeds": "1 bottle | {n} bottles",
     "factsSleep": "{duration} of sleep",
+    "factsSolids": "1× solids | {n}× solids",
     "invalid": {
       "many": "{n} entries could not be synced",
       "one": "One entry could not be synced",
@@ -570,6 +591,104 @@
     "submit": "Let's go",
     "title": "Who are we following?"
   },
+  "solids": {
+    "acceptance": "How did it go? (optional)",
+    "acceptanceDescribe": {
+      "liked": "liked it",
+      "okay": "so-so",
+      "refused": "refused"
+    },
+    "acceptanceLabel": {
+      "liked": "Liked it",
+      "okay": "So-so",
+      "refused": "Refused"
+    },
+    "add": "Add dish",
+    "amount": "How much?",
+    "button": "Solids",
+    "dayN": "Day {n}",
+    "edit": "Change",
+    "firstTime": "first time",
+    "give": "Record",
+    "givenAt": "{detail} · {time}",
+    "lastDetail": "{dish}, {amount} at {time}",
+    "lastDetailNoAmount": "{dish} at {time}",
+    "lead": "The dishes you feed — bought or cooked at home. When recording, the app offers the ones that suit each meal.",
+    "meal": {
+      "afternoon": "Afternoon solids",
+      "evening": "Evening solids",
+      "midday": "Midday solids",
+      "morning": "Breakfast"
+    },
+    "mealInSentence": {
+      "afternoon": "afternoon solids",
+      "evening": "evening solids",
+      "midday": "midday solids",
+      "morning": "breakfast"
+    },
+    "mealLabel": "Meal",
+    "name": "Name",
+    "namePlaceholder": "e.g. Parsnip, vegetable-potato-beef",
+    "new": "new",
+    "none": "Nothing set up yet.",
+    "noneForSlot": "Nothing set up for this meal yet.",
+    "openLast": "not yet · last time {detail}",
+    "plan": {
+      "afternoon": "Evening solids have been going for {weeks} weeks. According to the feeding plan, a cereal-fruit meal in the afternoon can come next.",
+      "evening": "Midday solids have been going for {weeks} weeks. According to the feeding plan, a milk-cereal meal in the evening can come next.",
+      "morning": "Afternoon solids have been going for {weeks} weeks. According to the feeding plan, bread meals in the morning can gradually come next.",
+      "note": "A suggestion from the German Gesund ins Leben plan — not a must. She will show you when she is ready."
+    },
+    "portion": "{n} portion",
+    "portionFull": "full portion",
+    "portionUnit": "portion",
+    "portions": "{n} portions",
+    "portionsUnit": "portions",
+    "remove": "Take off the list",
+    "removeHint": "The meals already given stay in the history.",
+    "saveEdit": "Save changes",
+    "saved": "{dish} recorded",
+    "sheetTitle": "Solids",
+    "showAll": "All dishes ({n})",
+    "showFewer": "Only matching",
+    "slot": {
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "midday": "Midday",
+      "morning": "Morning"
+    },
+    "slots": "Suits",
+    "slotsHint": "When recording, the dish is offered first at these meals.",
+    "source": "Made by",
+    "sourceLabel": {
+      "bought": "Bought",
+      "homemade": "Homemade"
+    },
+    "spoonsUnit": "spoons",
+    "suggestion": {
+      "bread": "Bread",
+      "carrot": "Carrot",
+      "grainFruit": "Cereal-fruit",
+      "milkGrain": "Milk-cereal",
+      "milkRice": "Rice pudding",
+      "parsnip": "Parsnip",
+      "pumpkin": "Pumpkin",
+      "vegPotato": "Vegetable-potato",
+      "vegPotatoFish": "Vegetable-potato-fish",
+      "vegPotatoGrain": "Vegetable-potato-cereal",
+      "vegPotatoMeat": "Vegetable-potato-meat"
+    },
+    "suggestions": "Suggestions from the feeding plan",
+    "title": "Solids",
+    "titleEdit": "Change dish",
+    "titleNew": "Add dish",
+    "todayRegion": "Solids today",
+    "unit": {
+      "spoons": "{n} spoon | {n} spoons"
+    },
+    "unitSpoons": "Spoons",
+    "which": "What is it?"
+  },
   "stepper": {
     "less": "{step} {unit} less",
     "more": "{step} {unit} more"
@@ -669,6 +788,8 @@
     "lastFeed": "Last bottle",
     "nextAnyTime": "next any time now",
     "nextAround": "next around {time}",
+    "nextSolidsAnyTime": "{meal} would be due now",
+    "nextSolidsAround": "{meal} around {time}",
     "nextTypical": "Usually every {duration} — estimated from her own rhythm, not a target.",
     "noDiaperYet": "No nappy recorded yet",
     "none": "none yet",

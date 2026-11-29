@@ -25,11 +25,12 @@ function sub(over: Partial<PushSubscriptionRow> = {}): PushSubscriptionRow {
 }
 
 const TZ = "Europe/Berlin";
-const next = (dueAt: string) => ({
+const next = (dueAt: string, solids: import("./push.ts").NextFeed["solids"] = null) => ({
   lastFeedId: "f1",
   lastFeedAt: Date.parse(dueAt) - 3 * 3600_000,
   typicalGapMinutes: 180,
   dueAt: Date.parse(dueAt),
+  solids,
 });
 
 describe("Quiet hours", () => {
@@ -93,5 +94,41 @@ describe("Due reminders", () => {
 
   it("does nothing without a reliable rhythm", () => {
     expect(dueNotifications([sub()], null, new Date(), TZ)).toHaveLength(0);
+  });
+});
+
+describe("The reminder at a meal of solids", () => {
+  const due = "2026-12-01T11:30:00Z"; // 12:30 local, winter
+
+  it("names the meal and what was given last time instead of the bottle", () => {
+    const solids = { slot: "midday" as const, dishName: "Pastinake", amount: 6, unit: "spoons" as const };
+    const [result] = dueNotifications(
+      [sub({ locale: "de" })],
+      next(due, solids),
+      new Date("2026-12-01T11:20:00Z"),
+      TZ,
+    );
+    expect(result!.notification.title).toBe("Mittagsbrei in etwa 10 Min");
+    expect(result!.notification.body).toContain("Zuletzt: Pastinake, 6 Löffel.");
+    // The same slot on the lock screen as the bottle reminder: one meal, one message.
+    expect(result!.notification.tag).toBe("next-feed");
+  });
+
+  it("says portions the way people say them", () => {
+    const solids = { slot: "evening" as const, dishName: "Milchreis", amount: 0.75, unit: "portions" as const };
+    const [result] = dueNotifications([sub()], next(due, solids), new Date("2026-12-01T11:30:00Z"), TZ);
+    expect(result!.notification.title).toBe("Evening solids would be due");
+    expect(result!.notification.body).toContain("Last time: Milchreis, ¾ portion.");
+  });
+
+  it("leaves the amount out when nobody recorded one", () => {
+    const solids = { slot: "midday" as const, dishName: "Pastinake", amount: null, unit: null };
+    const [result] = dueNotifications([sub()], next(due, solids), new Date("2026-12-01T11:30:00Z"), TZ);
+    expect(result!.notification.body).toMatch(/^Last time: Pastinake\. /);
+  });
+
+  it("stays the bottle reminder when the next meal is not one of solids", () => {
+    const [result] = dueNotifications([sub()], next(due), new Date("2026-12-01T11:30:00Z"), TZ);
+    expect(result!.notification.title).toBe("A bottle would be due");
   });
 });

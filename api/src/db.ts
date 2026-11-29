@@ -134,6 +134,13 @@ type EntryRow = {
   medicine_times_per_day: number | null;
   medicine_max_per_day: number | null;
   with_entry_id: string | null;
+  dish_id: string | null;
+  meal_slot: string | null;
+  dish_slots: string | null;
+  dish_source: string | null;
+  solids_amount: number | null;
+  solids_unit: string | null;
+  acceptance: string | null;
   life_week: number | null;
   media_id: string | null;
   note: string | null;
@@ -173,6 +180,13 @@ function toEntry(row: EntryRow): StoredEntry {
     medicineTimesPerDay: row.medicine_times_per_day,
     medicineMaxPerDay: row.medicine_max_per_day,
     withEntryId: row.with_entry_id,
+    dishId: row.dish_id,
+    mealSlot: row.meal_slot as Entry["mealSlot"],
+    dishSlots: fromSlotList(row.dish_slots),
+    dishSource: row.dish_source as Entry["dishSource"],
+    solidsAmount: row.solids_amount,
+    solidsUnit: row.solids_unit as Entry["solidsUnit"],
+    acceptance: row.acceptance as Entry["acceptance"],
     lifeWeek: row.life_week,
     mediaId: row.media_id,
     note: row.note,
@@ -181,6 +195,23 @@ function toEntry(row: EntryRow): StoredEntry {
     deleted: row.deleted === 1,
     rev: row.rev,
   };
+}
+
+/**
+ * A dish's meals of the day, as the one column that holds them: "midday,evening".
+ *
+ * A list in a text column rather than a table of its own: there are four possible
+ * values, nothing ever queries by them on the server, and a second table would need its
+ * own sync, its own soft delete and its own conflict rule — everything the one entries
+ * table exists to avoid.
+ */
+function toSlotList(slots: readonly string[] | null): string | null {
+  return slots && slots.length ? slots.join(",") : null;
+}
+
+function fromSlotList(column: string | null): Entry["dishSlots"] {
+  if (!column) return null;
+  return column.split(",").filter(Boolean) as NonNullable<Entry["dishSlots"]>;
 }
 
 /**
@@ -226,11 +257,13 @@ export function createStore(db: Db) {
       id, child_id, type, started_at, ended_at, amount_ml, spat_up, vitamin_d, colic_drops, diaper,
       weight_g, length_mm, head_mm, label, milestone_key, temperature_dc, latitude, longitude, place_name, supply_category, supply_size, supply_shop, life_week, media_id, note,
       medicine_id, medicine_amount, medicine_unit, medicine_times_per_day, medicine_max_per_day, with_entry_id,
+      dish_id, meal_slot, dish_slots, dish_source, solids_amount, solids_unit, acceptance,
       created_by, edited_at, rev, deleted
     ) VALUES (
       @id, @child_id, @type, @started_at, @ended_at, @amount_ml, @spat_up, @vitamin_d, @colic_drops, @diaper,
       @weight_g, @length_mm, @head_mm, @label, @milestone_key, @temperature_dc, @latitude, @longitude, @place_name, @supply_category, @supply_size, @supply_shop, @life_week, @media_id, @note,
       @medicine_id, @medicine_amount, @medicine_unit, @medicine_times_per_day, @medicine_max_per_day, @with_entry_id,
+      @dish_id, @meal_slot, @dish_slots, @dish_source, @solids_amount, @solids_unit, @acceptance,
       @created_by, @edited_at, @rev, @deleted
     )
     ON CONFLICT(id) DO UPDATE SET
@@ -263,6 +296,13 @@ export function createStore(db: Db) {
       medicine_times_per_day = excluded.medicine_times_per_day,
       medicine_max_per_day = excluded.medicine_max_per_day,
       with_entry_id = excluded.with_entry_id,
+      dish_id = excluded.dish_id,
+      meal_slot = excluded.meal_slot,
+      dish_slots = excluded.dish_slots,
+      dish_source = excluded.dish_source,
+      solids_amount = excluded.solids_amount,
+      solids_unit = excluded.solids_unit,
+      acceptance = excluded.acceptance,
       created_by = excluded.created_by,
       edited_at = excluded.edited_at,
       rev = excluded.rev,
@@ -399,6 +439,13 @@ const selectChild = db.prepare<[], Record<string, unknown>>(
           medicine_times_per_day: entry.medicineTimesPerDay,
           medicine_max_per_day: entry.medicineMaxPerDay,
           with_entry_id: entry.withEntryId,
+          dish_id: entry.dishId,
+          meal_slot: entry.mealSlot,
+          dish_slots: toSlotList(entry.dishSlots),
+          dish_source: entry.dishSource,
+          solids_amount: entry.solidsAmount,
+          solids_unit: entry.solidsUnit,
+          acceptance: entry.acceptance,
           life_week: entry.lifeWeek,
           media_id: entry.mediaId,
           note: entry.note,

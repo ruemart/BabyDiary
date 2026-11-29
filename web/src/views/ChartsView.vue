@@ -7,6 +7,8 @@ import RhythmChart from "../components/charts/RhythmChart.vue";
 import DiaperHeatmap from "../components/charts/DiaperHeatmap.vue";
 import FeedGapChart from "../components/charts/FeedGapChart.vue";
 import MedicineGrid from "../components/charts/MedicineGrid.vue";
+import SolidsChart from "../components/charts/SolidsChart.vue";
+import { useSolidsStats } from "../composables/useSolidsStats.ts";
 import BathCalendar from "../components/charts/BathCalendar.vue";
 import GrowthChart from "../components/charts/GrowthChart.vue";
 import { ageInDays, calendarDateLabel } from "@babydiary/shared";
@@ -64,6 +66,10 @@ const gapSummary = computed(() => {
   })}`;
 });
 const hasMedicine = computed(() => medicineDays.value.length > 0);
+
+/** Its own condition too — a month of solids is worth showing whatever else there is. */
+const solids = useSolidsStats(() => data.entries, () => data.timezone, DAYS);
+const hasSolids = computed(() => solids.value.total > 0);
 
 /* ── Wachstum ─────────────────────────────────────────────────────────────── */
 
@@ -184,6 +190,12 @@ const trendText = computed(() => {
         <DiaperHeatmap :rows="diaperGrid" />
       </section>
     </template>
+
+    <section v-if="hasSolids" class="card">
+      <h2 class="card__title">{{ $t("charts.solids") }}</h2>
+      <p class="card__lead">{{ $t("charts.solidsLead") }}</p>
+      <SolidsChart :stats="solids" />
+    </section>
 
     <section v-if="hasMedicine" class="card">
       <h2 class="card__title">{{ $t("charts.medicine") }}</h2>

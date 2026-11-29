@@ -1,12 +1,24 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import { localTimeLabel, predictNext, type Rhythm } from "@babydiary/shared";
-import { useDose, useDuration, useElapsed } from "../i18n/format.ts";
+import {
+  MEAL_SLOTS,
+  localTimeLabel,
+  mealEvents,
+  predictNext,
+  slotStates,
+  solidsDueAt,
+  type MealSlot,
+  type Rhythm,
+  type SolidsUnit,
+} from "@babydiary/shared";
+import { useDose, useDuration, useElapsed, useSolidsAmount } from "../i18n/format.ts";
 import { useConfirmToast } from "../composables/useConfirmations.ts";
 import { useData } from "../stores/data.ts";
 import { diaperKey } from "../utils/diaperLabel.ts";
 import { useUndo } from "../composables/useUndo.ts";
 import FeedSheet from "../components/FeedSheet.vue";
+import SolidsSheet from "../components/SolidsSheet.vue";
+import { nextPlanStep } from "../data/solidsPlan.ts";
 import PhotoNudge from "../components/PhotoNudge.vue";
 import BackdateFab from "../components/BackdateFab.vue";
 import AppHeader from "../components/AppHeader.vue";
@@ -28,6 +40,14 @@ const confirmWithUndo = useUndo();
 const confirm = useConfirmToast();
 
 const feedSheetOpen = ref(false);
+const solidsSheetOpen = ref(false);
+/** The meal the solids sheet opens for — set when opened from that meal's line. */
+const solidsSheetSlot = ref<MealSlot | null>(null);
+
+function openSolids(slot: MealSlot | null = null) {
+  solidsSheetSlot.value = slot;
+  solidsSheetOpen.value = true;
+}
 
 const { alerts } = useAlerts(
   () => data.entries,
@@ -88,6 +108,68 @@ function medicineStatusText(medicine: MedicineStatus): string {
   return t("medicine.openToday", { given: medicine.givenToday, target: medicine.timesPerDay });
 }
 
+/* ── Beikost ──────────────────────────────────────────────────────────────── */
+
+const solidsAmount = useSolidsAmount();
+
+/** "Pastinake, 8 Löffel" — the dish and, where somebody said, how much. */
+function solidsDetail(entry: {
+  label: string | null;
+  solidsAmount: number | null;
+  solidsUnit: SolidsUnit | null;
+}): string {
+  return [entry.label, solidsAmount(entry.solidsAmount, entry.solidsUnit)].filter(Boolean).join(", ");
+}
+
+/**
+ * Today's meals of solids, one line each — the same question the medicine lines answer:
+ * has it happened today?
+ *
+ * Only the meals the household is actually giving solids at, in the order of the day.
+ * Before the first spoon there is nothing here at all, and a meal skipped for a few days
+ * drops out by itself (see `shared/solids`) instead of turning into a line that stays
+ * open forever.
+ */
+const solidsToday = computed(() => {
+  const states = slotStates(data.entries, data.timezone, now.value);
+  return MEAL_SLOTS.flatMap((slot) => {
+    const state = states.get(slot);
+    if (!state || (!state.active && state.onDay.length === 0)) return [];
+    const latest = state.onDay[state.onDay.length - 1];
+    return [
+      {
+        slot,
+        done: !!latest,
+        hint: latest
+          ? t("solids.givenAt", {
+              detail: solidsDetail(latest),
+              time: localTimeLabel(latest.startedAt, data.timezone),
+            })
+          : t("solids.openLast", { detail: solidsDetail(state.last) }),
+      },
+    ];
+  });
+});
+
+/**
+ * One quiet sentence when the feeding plan would add the next meal — see `solidsPlan`.
+ * Never a reminder and never a count of what is "missing".
+ */
+const planHint = computed(() => {
+  const child = data.child;
+  if (!child) return null;
+  const states = slotStates(data.entries, data.timezone, now.value);
+  const step = nextPlanStep(child.region, child.birthDate, states, localDayKey(now.value, data.timezone));
+  return step ? t(`solids.plan.${step.slot}`, { weeks: step.weeks }) : null;
+});
+
+/** The hint on the solids button: what would most likely be given now. */
+const solidsButtonHint = computed(() => {
+  const states = slotStates(data.entries, data.timezone, now.value);
+  const due = [...states.values()].find((s) => s.active && s.onDay.length === 0);
+  return due?.last.label ?? data.lastSolids?.label ?? "";
+});
+
 /** Everything currently running — sleep, illness, being away. Several at once possible. */
 const openPeriods = useOpenPeriods(() => data.entries, () => now.value);
 
@@ -145,9 +227,7 @@ function otherPerson(entry: { createdBy?: string | null } | null): string | null
  * so that whoever takes the next shift can plan, and so nobody has to work it out from
  * the timestamps at three in the morning.
  */
-const nextFeed = computed(() =>
-  predictNext(data.entries.filter((e) => e.type === "feed")),
-);
+const nextFeed = computed(() => predictNext(mealEvents(data.entries)));
 const nextDiaper = computed(() =>
   predictNext(data.entries.filter((e) => e.type === "diaper")),
 );
@@ -159,19 +239,37 @@ const nextDiaper = computed(() =>
  * says "40 minutes overdue" invents a duty out of an average. "Any time now" is both
  * calmer and more accurate — that really is all the median knows by then.
  */
-function nextText(rhythm: Rhythm | null): { text: string; typical: string } | null {
+function nextText(
+  rhythm: Rhythm | null,
+  meal: MealSlot | null = null,
+): { text: string; typical: string } | null {
   if (!rhythm) return null;
+  const upcoming = rhythm.dueAt > now.value.getTime();
+  const time = localTimeLabel(new Date(rhythm.dueAt), data.timezone);
+  // The same words the reminder uses when the next meal is one of solids.
+  const text = meal
+    ? upcoming
+      ? t("today.nextSolidsAround", { meal: t(`solids.meal.${meal}`), time })
+      : t("today.nextSolidsAnyTime", { meal: t(`solids.meal.${meal}`) })
+    : upcoming
+      ? t("today.nextAround", { time })
+      : t("today.nextAnyTime");
   return {
-    text:
-      rhythm.dueAt > now.value.getTime()
-        ? t("today.nextAround", { time: localTimeLabel(new Date(rhythm.dueAt), data.timezone) })
-        : t("today.nextAnyTime"),
+    text,
     // The rhythm behind the estimate, for anyone who wants to know where it comes from.
     typical: t("today.nextTypical", { duration: duration(rhythm.typicalGapMinutes) }),
   };
 }
 
-const nextFeedText = computed(() => nextText(nextFeed.value));
+/**
+ * Measured on meals, not bottles, and named after the meal when it is one of solids —
+ * the same estimate and the same words as the reminder (`shared/solids`).
+ */
+const nextFeedText = computed(() => {
+  const rhythm = nextFeed.value;
+  const solids = rhythm ? solidsDueAt(data.entries, data.timezone, rhythm.dueAt) : null;
+  return nextText(rhythm, solids?.slot ?? null);
+});
 const nextDiaperText = computed(() => nextText(nextDiaper.value));
 
 const lastFeedText = computed(() => {
@@ -426,6 +524,40 @@ async function startSleep() {
       </div>
     </section>
 
+    <!-- Solids: one line per meal currently being replaced, nothing before the first
+         spoon. The same shape as the medicine lines above it, because it answers the
+         same question — has it happened today? — and the button opens the sheet for
+         exactly that meal. -->
+    <section v-if="solidsToday.length || planHint" class="meds" :aria-label="$t('solids.todayRegion')">
+      <div
+        v-for="meal in solidsToday"
+        :key="meal.slot"
+        class="med"
+        :class="{ 'med--done': meal.done }"
+      >
+        <span class="med__mark med__mark--solids" aria-hidden="true">
+          <svg v-if="meal.done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="m5 12 5 5L19 7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3.5 11h17a8.5 8.5 0 0 1-17 0Z" stroke-linejoin="round" />
+            <path d="M12 3v4.5" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="med__text">
+          <span class="med__label">{{ $t(`solids.meal.${meal.slot}`) }}</span>
+          <span class="med__hint">{{ meal.hint }}</span>
+        </span>
+        <button v-if="!meal.done" class="med__action" type="button" @click="openSolids(meal.slot)">
+          {{ $t("solids.give") }}
+        </button>
+      </div>
+      <p v-if="planHint" class="plan-hint">
+        {{ planHint }}
+        <span class="plan-hint__note">{{ $t("solids.plan.note") }}</span>
+      </p>
+    </section>
+
     <!-- What is currently running. One tap ends it at the present moment — without
          having had to ask for the end when it started. -->
     <section v-if="openPeriods.length" class="running" :aria-label="$t('today.running')">
@@ -444,6 +576,10 @@ async function startSleep() {
 
     <!-- Entry. Order by frequency, size by importance. -->
     <section class="actions" :aria-label="$t('today.entryRegion')">
+      <!-- The solids button sits next to the bottle, not under it: both are a meal, and
+           which one it is depends on the time of day. It only exists once there is a dish
+           to offer — before that it would open an empty list. -->
+      <div class="meal-row" :class="{ 'meal-row--solids': data.dishes.length > 0 }">
       <button class="feed" type="button" @click="feedSheetOpen = true">
         <span class="feed__icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -456,6 +592,18 @@ async function startSleep() {
           <span class="feed__hint bm-tabular">{{ $t("today.feedHint", { amount: data.suggestedAmountMl }) }}</span>
         </span>
       </button>
+      <button v-if="data.dishes.length" class="solids" type="button" @click="openSolids()">
+        <span class="solids__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3.5 11h17a8.5 8.5 0 0 1-17 0Z" stroke-linejoin="round" />
+            <path d="M15 3.5 11.5 9" stroke-linecap="round" />
+            <path d="M16.5 2.5c.9.6 1 1.9.3 2.9-.6.9-1.6 1.2-2.4.7" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="solids__title">{{ $t("solids.button") }}</span>
+        <span v-if="solidsButtonHint" class="solids__hint">{{ solidsButtonHint }}</span>
+      </button>
+      </div>
 
       <div class="diapers" role="group" :aria-label="$t('today.diaperRegion')">
         <button
@@ -500,6 +648,7 @@ async function startSleep() {
     <p v-if="intake.orientationMl" class="intake-note">{{ $t("intake.note") }}</p>
 
     <FeedSheet v-model:open="feedSheetOpen" />
+    <SolidsSheet v-model:open="solidsSheetOpen" :meal="solidsSheetSlot" />
     <BackdateFab />
   </div>
 </template>
@@ -732,6 +881,64 @@ async function startSleep() {
   gap: 0.75rem;
 }
 
+.meal-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.625rem;
+}
+
+/* Two to one: the bottle is still most of the meals of the day, and the larger target. */
+.meal-row--solids {
+  grid-template-columns: 2fr 1fr;
+}
+
+.solids {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 0;
+  min-height: 5.5rem;
+  padding: 0.75rem 0.9rem;
+  border: none;
+  border-radius: 1.5rem;
+  background: var(--bm-solids);
+  color: #2a2028;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--bm-shadow-card);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.solids:active {
+  transform: scale(0.985);
+  box-shadow: var(--bm-shadow-lift);
+}
+
+.solids__icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.solids__title {
+  font-family: var(--bm-font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The dish to reach for — truncated rather than wrapped, the button keeps its height. */
+.solids__hint {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
 .feed {
   display: flex;
   align-items: center;
@@ -862,6 +1069,27 @@ async function startSleep() {
 
 .med--urgent .med__mark {
   color: var(--bm-ink);
+}
+
+.med--done .med__mark--solids {
+  background: var(--bm-solids);
+  color: #2a2028;
+}
+
+/* The plan's suggestion: a sentence, not a card — it asks nothing of anyone. */
+.plan-hint {
+  margin: 0;
+  padding: 0 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--bm-ink-soft);
+}
+
+.plan-hint__note {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  opacity: 0.85;
 }
 
 .med__mark svg {

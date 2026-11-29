@@ -440,7 +440,7 @@ export async function buildApp(
   app.get("/api/push/next", async () => {
     const child = store.getChild();
     if (!child) return { next: null };
-    return { next: predictNextFeed(store, child.id) };
+    return { next: predictNextFeed(store, child.id, child.timezone) };
   });
 
   /* ── Zeitraffer ───────────────────────────────────────────────────────────── */

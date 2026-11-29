@@ -1,5 +1,12 @@
 import webpush from "web-push";
-import { localParts, predictNext } from "@babydiary/shared";
+import {
+  localParts,
+  mealEvents,
+  portionGlyph,
+  predictNext,
+  solidsDueAt,
+  type SolidsDue,
+} from "@babydiary/shared";
 import { config } from "./config.ts";
 import type { Db } from "./db.ts";
 import type { Store } from "./db.ts";
@@ -113,23 +120,39 @@ export type PushStore = ReturnType<typeof createPushStore>;
 /* ── Vorhersage ─────────────────────────────────────────────────────────────── */
 
 export type NextFeed = {
-  /** The last feed the estimate is based on. */
+  /**
+   * The last meal the estimate is based on — its first entry, so that recording the
+   * bottle after the solids does not make it a "new" meal to be reminded about again.
+   */
   lastFeedId: string;
   lastFeedAt: number;
   /** Typischer Abstand in Minuten. */
   typicalGapMinutes: number;
   /** When the next one is expected. */
   dueAt: number;
+  /**
+   * Set when the meal expected at `dueAt` is one of solids that has not been given yet
+   * that day. The reminder then names the meal instead of the bottle.
+   */
+  solids: SolidsDue | null;
 };
 
 /**
  * The arithmetic itself lives in `shared/rhythm`, and deliberately so: the home screen
  * shows the same estimate under "last bottle". A notification saying half past two next
  * to a screen saying quarter past three is worse than either on its own.
+ *
+ * Measured on MEALS rather than bottles (`mealEvents`): once the midday bottle has
+ * become a bowl, a rhythm of bottles alone would see a six-hour gap at lunchtime and
+ * expect the next bottle far too late. Before the first spoon the two are the same thing.
  */
-export function predictNextFeed(store: Store, childId: string): NextFeed | null {
-  const feeds = store.entriesSince(childId, 0).filter((e) => e.type === "feed" && !e.deleted);
-  const rhythm = predictNext(feeds, { minEvents: MIN_FEEDS_FOR_RHYTHM });
+export function predictNextFeed(
+  store: Store,
+  childId: string,
+  timezone: string,
+): NextFeed | null {
+  const entries = store.entriesSince(childId, 0).filter((e) => !e.deleted);
+  const rhythm = predictNext(mealEvents(entries), { minEvents: MIN_FEEDS_FOR_RHYTHM });
   if (!rhythm) return null;
 
   return {
@@ -137,6 +160,7 @@ export function predictNextFeed(store: Store, childId: string): NextFeed | null 
     lastFeedAt: rhythm.lastAt,
     typicalGapMinutes: rhythm.typicalGapMinutes,
     dueAt: rhythm.dueAt,
+    solids: solidsDueAt(entries, timezone, rhythm.dueAt),
   };
 }
 
@@ -201,11 +225,37 @@ const PUSH_TEXTS: Record<string, Record<string, string>> = {
     soon: "Bottle in about {minutes} min",
     due: "A bottle would be due",
     body: "Usually every {hours} h {minutes} min. She decides — this is only a reminder.",
+    solidsSoon: "{meal} in about {minutes} min",
+    solidsDue: "{meal} would be due",
+    solidsBody: "Last time: {dish}. She decides — this is only a reminder.",
+    solidsBodyAmount: "Last time: {dish}, {amount}. She decides — this is only a reminder.",
+    "meal.morning": "Breakfast",
+    "meal.midday": "Midday solids",
+    "meal.afternoon": "Afternoon solids",
+    "meal.evening": "Evening solids",
+    spoon: "1 spoon",
+    spoons: "{n} spoons",
+    portion: "{n} portion",
+    portionFull: "a full portion",
+    portions: "{n} portions",
   },
   de: {
     soon: "Fläschchen in etwa {minutes} Min",
     due: "Fläschchen wäre dran",
     body: "Sonst alle {hours} Std {minutes} Min. Sie entscheidet — das hier ist nur eine Erinnerung.",
+    solidsSoon: "{meal} in etwa {minutes} Min",
+    solidsDue: "{meal} wäre dran",
+    solidsBody: "Zuletzt: {dish}. Sie entscheidet — das hier ist nur eine Erinnerung.",
+    solidsBodyAmount: "Zuletzt: {dish}, {amount}. Sie entscheidet — das hier ist nur eine Erinnerung.",
+    "meal.morning": "Frühstück",
+    "meal.midday": "Mittagsbrei",
+    "meal.afternoon": "Nachmittagsbrei",
+    "meal.evening": "Abendbrei",
+    spoon: "1 Löffel",
+    spoons: "{n} Löffel",
+    portion: "{n} Portion",
+    portionFull: "eine ganze Portion",
+    portions: "{n} Portionen",
   },
 };
 
@@ -213,6 +263,59 @@ function text(locale: string, key: string, values: Record<string, string> = {}):
   const table = PUSH_TEXTS[locale] ?? PUSH_TEXTS["en"]!;
   const template = table[key] ?? PUSH_TEXTS["en"]![key]!;
   return template.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
+}
+
+/** "6 spoons", "¾ portion", "a full portion" — or null when nobody said how much. */
+function amountText(locale: string, solids: SolidsDue): string | null {
+  if (solids.amount === null || solids.unit === null) return null;
+  if (solids.unit === "spoons") {
+    return solids.amount === 1
+      ? text(locale, "spoon")
+      : text(locale, "spoons", { n: String(solids.amount) });
+  }
+  if (solids.amount === 1) return text(locale, "portionFull");
+  return text(locale, solids.amount < 1 ? "portion" : "portions", {
+    n: portionGlyph(solids.amount),
+  });
+}
+
+/**
+ * The words for one reminder.
+ *
+ * When the meal coming up is one of solids, the reminder says so and names what was
+ * given last time — the dish to take out of the freezer, the number of spoons to aim for.
+ * It replaces the bottle reminder rather than coming on top of it: it is the same
+ * moment, and two notifications for one meal would teach people to ignore both.
+ */
+function reminderText(
+  locale: string,
+  next: NextFeed,
+  minutesAway: number,
+): { title: string; body: string } {
+  if (next.solids) {
+    const meal = text(locale, `meal.${next.solids.slot}`);
+    const amount = amountText(locale, next.solids);
+    const dish = next.solids.dishName ?? "";
+    return {
+      title:
+        minutesAway > 0
+          ? text(locale, "solidsSoon", { meal, minutes: String(minutesAway) })
+          : text(locale, "solidsDue", { meal }),
+      body: amount
+        ? text(locale, "solidsBodyAmount", { dish, amount })
+        : text(locale, "solidsBody", { dish }),
+    };
+  }
+  return {
+    title:
+      minutesAway > 0
+        ? text(locale, "soon", { minutes: String(minutesAway) })
+        : text(locale, "due"),
+    body: text(locale, "body", {
+      hours: String(Math.floor(next.typicalGapMinutes / 60)),
+      minutes: String(next.typicalGapMinutes % 60),
+    }),
+  };
 }
 
 export function dueNotifications(
@@ -243,14 +346,7 @@ export function dueNotifications(
     result.push({
       sub,
       notification: {
-        title:
-          minutesAway > 0
-            ? text(sub.locale, "soon", { minutes: String(minutesAway) })
-            : text(sub.locale, "due"),
-        body: text(sub.locale, "body", {
-          hours: String(Math.floor(next.typicalGapMinutes / 60)),
-          minutes: String(next.typicalGapMinutes % 60),
-        }),
+        ...reminderText(sub.locale, next, minutesAway),
         tag: "next-feed",
         url: "/",
       },

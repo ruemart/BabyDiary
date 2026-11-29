@@ -50,7 +50,7 @@ if (isPushConfigured()) {
         const subs = push.all();
         if (subs.length === 0) return;
 
-        const next = predictNextFeed(store, child.id);
+        const next = predictNextFeed(store, child.id, child.timezone);
         const due = dueNotifications(subs, next, new Date(), child.timezone);
 
         for (const { sub, notification } of due) {

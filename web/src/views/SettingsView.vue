@@ -8,6 +8,7 @@ import { confirmations, setConfirmations } from "../composables/useConfirmations
 import { wipeLocal } from "../db/local.ts";
 import ChildForm from "../components/ChildForm.vue";
 import MedicineSheet from "../components/MedicineSheet.vue";
+import DishSheet from "../components/DishSheet.vue";
 import type { LocalEntry } from "../db/local.ts";
 import { useDose } from "../i18n/format.ts";
 import { onMounted } from "vue";
@@ -60,6 +61,31 @@ function medicineDetail(plan: LocalEntry): string {
       ? null
       : t("medicine.maxN", { n: plan.medicineMaxPerDay }),
     dose(plan.medicineAmount, plan.medicineUnit) ?? t("medicine.noDose"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/* ── Beikost ───────────────────────────────────────────────────────────────── */
+
+const dishSheetOpen = ref(false);
+const editingDish = ref<LocalEntry | null>(null);
+
+function addDish() {
+  editingDish.value = null;
+  dishSheetOpen.value = true;
+}
+
+function editDish(dish: LocalEntry) {
+  editingDish.value = dish;
+  dishSheetOpen.value = true;
+}
+
+/** "Mittag, Abend · selbst gekocht" — the meals it suits, then where it comes from. */
+function dishDetail(dish: LocalEntry): string {
+  return [
+    (dish.dishSlots ?? []).map((slot) => t(`solids.slot.${slot}`)).join(", "),
+    dish.dishSource ? t(`solids.sourceLabel.${dish.dishSource}`) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -252,6 +278,32 @@ async function signOut() {
 
       <button class="secondary" type="button" @click="addMedicine">
         {{ $t("medicine.add") }}
+      </button>
+    </section>
+
+    <!-- Solids: the dishes the solids sheet offers, per meal of the day. Empty until
+         somebody fills it, and the solids button on the home screen only appears then —
+         before the first dish there is nothing it could offer. -->
+    <section class="card">
+      <h2 class="card__title">{{ $t("solids.title") }}</h2>
+      <p class="card__lead">{{ $t("solids.lead") }}</p>
+
+      <p v-if="data.dishes.length === 0" class="card__note">{{ $t("solids.none") }}</p>
+
+      <ul v-else class="meds">
+        <li v-for="dish in data.dishes" :key="dish.id">
+          <button type="button" class="med" @click="editDish(dish)">
+            <span class="med__text">
+              <span class="med__name">{{ dish.label }}</span>
+              <span class="med__detail">{{ dishDetail(dish) }}</span>
+            </span>
+            <span class="med__edit">{{ $t("solids.edit") }}</span>
+          </button>
+        </li>
+      </ul>
+
+      <button class="secondary" type="button" @click="addDish">
+        {{ $t("solids.add") }}
       </button>
     </section>
 
@@ -479,6 +531,7 @@ async function signOut() {
     </section>
 
     <MedicineSheet v-model:open="medicineSheetOpen" :plan="editingMedicine" />
+    <DishSheet v-model:open="dishSheetOpen" :dish="editingDish" />
   </div>
 </template>
 

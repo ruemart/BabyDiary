@@ -15,6 +15,12 @@ const form = (over: Partial<EntryForm> = {}): EntryForm => ({
   medicineAmount: 1,
   medicineUnit: "drops",
   withEntryId: "feed-1",
+  dishId: "dish-1",
+  dishName: "  Pastinake ",
+  mealSlot: "midday",
+  solidsAmount: 6,
+  solidsUnit: "spoons",
+  acceptance: "liked",
   hasEnd: false,
   endAt: new Date("2026-08-08T10:30:00.000Z"),
   temperatureDc: 385,
@@ -66,6 +72,35 @@ describe("What an entry keeps, by type", () => {
       medicineAmount: null,
       medicineUnit: null,
       withEntryId: null,
+      dishId: null,
+      mealSlot: null,
+      solidsAmount: null,
+      solidsUnit: null,
+      acceptance: null,
+    });
+  });
+
+  /**
+   * A meal of solids is a snapshot like a dose: the dish, under the name it had, at the
+   * meal it was, how much and how it went.
+   */
+  it("a meal of solids keeps its dish, its name, the meal, the amount and how it went", () => {
+    expect(entryFields(form({ type: "solids" }))).toMatchObject({
+      dishId: "dish-1",
+      label: "Pastinake",
+      mealSlot: "midday",
+      solidsAmount: 6,
+      solidsUnit: "spoons",
+      acceptance: "liked",
+      amountMl: null,
+      medicineId: null,
+    });
+  });
+
+  it("a meal without an amount carries no unit either", () => {
+    expect(entryFields(form({ type: "solids", solidsAmount: null }))).toMatchObject({
+      solidsAmount: null,
+      solidsUnit: null,
     });
   });
 

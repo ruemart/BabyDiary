@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { localDayKey } from "@babydiary/shared";
+import { localDayKey, mealClusters } from "@babydiary/shared";
 import type { LocalEntry } from "../db/local.ts";
 import { useI18n } from "vue-i18n";
 
@@ -50,6 +50,19 @@ export function useAlerts(
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
   );
 
+  /**
+   * Meals, newest first — a bottle, or solids with the bottle around them.
+   *
+   * What "how long since she last ate" has to be measured on once solids exist. Measured
+   * on bottles alone, a lunch of solids looks like a skipped feed and the note below
+   * would tell the parents she has not drunk for six hours while she sits there full.
+   */
+  const meals = computed(() =>
+    mealClusters(entries()).reverse(),
+  );
+
+  const hasSolids = computed(() => entries().some((e) => e.type === "solids"));
+
   const diapers = computed(() =>
     entries()
       .filter((e) => e.type === "diaper")
@@ -57,7 +70,7 @@ export function useAlerts(
   );
 
   /** The typical gap between two events, measured from the last 20. */
-  function medianGapHours(list: LocalEntry[]): number | null {
+  function medianGapHours(list: readonly { startedAt: string }[]): number | null {
     const recent = list.slice(0, 20);
     if (recent.length < 5) return null;
     const gaps: number[] = [];
@@ -70,18 +83,36 @@ export function useAlerts(
     return gaps[Math.floor(gaps.length / 2)]!;
   }
 
-  /** Daily totals of recent days, today excluded (incomplete). */
-  function dailyMl(): number[] {
+  /**
+   * Daily totals of recent days, today excluded (incomplete) — with the number of meals
+   * of solids on each day.
+   *
+   * The solids count is what keeps the intake comparison honest once solids have
+   * started: a day with a lunch of solids SHOULD have less milk than a day without, and
+   * comparing the two would report a drop that is the plan working.
+   */
+  function dailyMl(): { ml: number; solids: number }[] {
     const tz = timezone();
     const today = localDayKey(new Date(), tz);
-    const totals = new Map<string, number>();
+    const totals = new Map<string, { ml: number; solids: number }>();
+    const day = (key: string) => {
+      const current = totals.get(key) ?? { ml: 0, solids: 0 };
+      totals.set(key, current);
+      return current;
+    };
     for (const feed of feeds.value) {
       if (feed.spatUp) continue;
-      const day = localDayKey(feed.startedAt, tz);
-      if (day === today) continue;
-      totals.set(day, (totals.get(day) ?? 0) + (feed.amountMl ?? 0));
+      const key = localDayKey(feed.startedAt, tz);
+      if (key === today) continue;
+      day(key).ml += feed.amountMl ?? 0;
     }
-    return [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, ml]) => ml);
+    for (const entry of entries()) {
+      if (entry.type !== "solids") continue;
+      const key = localDayKey(entry.startedAt, tz);
+      if (key === today || !totals.has(key)) continue;
+      day(key).solids += 1;
+    }
+    return [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
   }
 
   const alerts = computed<Alert[]>(() => {
@@ -131,24 +162,37 @@ export function useAlerts(
 
     /* ── Trinken ───────────────────────────────────────────────────────────── */
 
-    const lastFeed = feeds.value[0];
-    if (lastFeed) {
-      const hours = (nowMs - Date.parse(lastFeed.startedAt)) / HOUR;
-      const typical = medianGapHours(feeds.value);
+    const lastMeal = meals.value[0];
+    if (lastMeal) {
+      const hours = (nowMs - Date.parse(lastMeal.startedAt)) / HOUR;
+      const typical = medianGapHours(meals.value);
       if (typical && hours > typical * 2.5 && hours > 5) {
         result.push({
           id: "long-since-feed",
           level: "watch",
-          title: t("alerts.longSinceFeed.title", { hours: Math.floor(hours) }),
+          // "Last bottle" stops being the right word once some meals are a bowl.
+          title: hasSolids.value
+            ? t("alerts.longSinceMeal.title", { hours: Math.floor(hours) })
+            : t("alerts.longSinceFeed.title", { hours: Math.floor(hours) }),
           detail: t("alerts.longSinceFeed.detail", { typical: typical.toFixed(1) }),
         });
       }
     }
 
+    /*
+     * Yesterday against the days before — but only against days with as many meals of
+     * solids as yesterday had. Right after a meal has been replaced there are not enough
+     * such days and the note stays silent; that is the correct answer, because there is
+     * nothing yet to compare with. Before solids every day has zero and nothing changes.
+     */
     const series = dailyMl();
-    if (series.length >= 8) {
-      const yesterday = series[series.length - 1]!;
-      const baseline = series.slice(-8, -1);
+    const yesterdayEntry = series[series.length - 1];
+    const comparable = yesterdayEntry
+      ? series.slice(-15, -1).filter((d) => d.solids === yesterdayEntry.solids).slice(-7)
+      : [];
+    if (yesterdayEntry && series.length >= 8 && comparable.length >= 5) {
+      const yesterday = yesterdayEntry.ml;
+      const baseline = comparable.map((d) => d.ml);
       const average = baseline.reduce((s, v) => s + v, 0) / baseline.length;
       if (average > 0) {
         const change = (yesterday - average) / average;

@@ -17,12 +17,14 @@ import BackdateFab from "../components/BackdateFab.vue";
 import { numberWithinDay } from "../utils/dayOrdinals.ts";
 import { availableWeeks, buildWeek, dayAfterWeekChange } from "../utils/historyWeeks.ts";
 import { useI18n } from "vue-i18n";
-import { useDose, useDuration } from "../i18n/format.ts";
+import { useDose, useDuration, useSolidsAmount } from "../i18n/format.ts";
+import { firstTimeMealIds } from "../utils/solids.ts";
 
 
 const { t } = useI18n();
 const duration = useDuration();
 const dose = useDose();
+const solidsAmount = useSolidsAmount();
 const data = useData();
 
 /**
@@ -90,6 +92,7 @@ const dayFacts = computed(() => {
   const facts: string[] = [];
   if (d.totalMl > 0) facts.push(`${d.totalMl} ml`);
   if (d.feeds > 0) facts.push(t("history.factsFeeds", { n: d.feeds }, d.feeds));
+  if (d.solids > 0) facts.push(t("history.factsSolids", { n: d.solids }, d.solids));
   if (d.diapers > 0) facts.push(t("history.factsDiapers", { n: d.diapers }, d.diapers));
   if (d.sleepMinutes > 0) facts.push(t("history.factsSleep", { duration: duration(d.sleepMinutes) }));
   return facts;
@@ -125,6 +128,12 @@ function edit(entry: LocalEntry) {
 }
 
 const typeLabel = (type: string) => t(`entry.${type}`);
+
+/**
+ * The meals that were the first of their food. Said in the history because that is
+ * where someone looks when there is a rash on the chin: what was new in the last days?
+ */
+const firstTimes = computed(() => firstTimeMealIds(data.entries));
 
 function describe(entry: LocalEntry): string {
   switch (entry.type) {
@@ -169,6 +178,17 @@ function describe(entry: LocalEntry): string {
       return entry.label ?? "";
     case "supply":
       return [entry.label, entry.supplySize, entry.supplyShop && t("describe.boughtAt", { shop: entry.supplyShop })]
+        .filter(Boolean)
+        .join(" · ");
+    case "solids":
+      // The name comes off the meal itself, like a dose's: a dish taken off the list
+      // must still be readable here.
+      return [
+        entry.label,
+        solidsAmount(entry.solidsAmount, entry.solidsUnit),
+        entry.acceptance ? t(`solids.acceptanceDescribe.${entry.acceptance}`) : null,
+        firstTimes.value.has(entry.id) ? t("solids.firstTime") : null,
+      ]
         .filter(Boolean)
         .join(" · ");
     case "medicine":
@@ -642,6 +662,9 @@ async function remove(entry: LocalEntry) {
 }
 .entry__dot--bath {
   background: var(--bm-sleep);
+}
+.entry__dot--solids {
+  background: var(--bm-solids);
 }
 /* A ring rather than a dot. Medicine sits next to a bottle it was given with, and two
    filled dots of related colours in adjacent rows read as one thing recorded twice. */

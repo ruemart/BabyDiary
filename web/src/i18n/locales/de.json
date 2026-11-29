@@ -54,6 +54,9 @@
       "detail": "Sonst sind es etwa {typical} Stunden. Junge Säuglinge, die eine Mahlzeit auslassen und schwer wach zu bekommen sind, gehören ärztlich angesehen.",
       "title": "Letzte Flasche vor {hours} Stunden"
     },
+    "longSinceMeal": {
+      "title": "Letzte Mahlzeit vor {hours} Stunden"
+    },
     "noWetDiaper": {
       "detail": "Nasse Windeln sind das verlässlichste Zeichen dafür, dass genug ankommt.",
       "detailTypical": "Sonst kommt im Schnitt alle {hours} Stunden eine. Nasse Windeln sind das verlässlichste Zeichen dafür, dass genug ankommt.",
@@ -146,6 +149,22 @@
     "sameAsLastWeek": "etwa gleich wie letzte Woche",
     "shorter": "kleiner oder gleich groß",
     "showsGrowth": "Zeigt, ob die Menge mitwächst",
+    "solids": "Beikost",
+    "solidsAcceptance": "{liked} gern · {okay} ging so · {refused} wollte nicht",
+    "solidsCell": "{date}: {detail}",
+    "solidsDishMeta": "{n}× gegeben · zuerst am {date}",
+    "solidsDishMetaOne": "einmal gegeben, am {date}",
+    "solidsDishes": "Gerichte",
+    "solidsLead": "Eine Zeile pro Mahlzeit, ein Balken pro Tag. Je höher, desto mehr Löffel; dunkel heißt in Portionen gegeben. So sieht man, welche Mahlzeit seit wann Brei ist — und wie die Menge wächst.",
+    "solidsLegendPortions": "Portionen",
+    "solidsLegendRefused": "wollte nicht",
+    "solidsLegendSpoons": "Löffel",
+    "solidsNotOnList": "nicht mehr auf der Liste",
+    "solidsNothing": "{date}: nichts",
+    "solidsRowSummary": "{meal}: an {days} von {total} Tagen, seit {date}",
+    "solidsSince": "seit {date}",
+    "solidsTopUp": "Nach dem {meal} gab es zuletzt im Schnitt {now} ml Flasche, in der ersten Woche waren es {start} ml.",
+    "solidsTopUpNone": "Nach dem {meal} gab es zuletzt keine Flasche mehr — in der ersten Woche waren es noch {start} ml.",
     "tiles": "Kennzahlen",
     "title": "Kurven",
     "weight": "Gewicht",
@@ -213,6 +232,7 @@
     "note": "Notiz",
     "photo": "Foto",
     "sleep": "Schlaf",
+    "solids": "Beikost",
     "supply": "Gekauft"
   },
   "feed": {
@@ -229,6 +249,7 @@
     "factsDiapers": "1 Windel | {n} Windeln",
     "factsFeeds": "1 Flasche | {n} Flaschen",
     "factsSleep": "{duration} Schlaf",
+    "factsSolids": "1× Beikost | {n}× Beikost",
     "invalid": {
       "many": "{n} Einträge konnten nicht übertragen werden",
       "one": "Ein Eintrag konnte nicht übertragen werden",
@@ -570,6 +591,104 @@
     "submit": "Los geht's",
     "title": "Wen begleiten wir?"
   },
+  "solids": {
+    "acceptance": "Wie lief's? (optional)",
+    "acceptanceDescribe": {
+      "liked": "mochte sie",
+      "okay": "ging so",
+      "refused": "wollte nicht"
+    },
+    "acceptanceLabel": {
+      "liked": "Gern",
+      "okay": "Ging so",
+      "refused": "Wollte nicht"
+    },
+    "add": "Gericht hinzufügen",
+    "amount": "Wie viel?",
+    "button": "Brei",
+    "dayN": "Tag {n}",
+    "edit": "Ändern",
+    "firstTime": "zum ersten Mal",
+    "give": "Eintragen",
+    "givenAt": "{detail} · {time}",
+    "lastDetail": "{dish}, {amount} um {time}",
+    "lastDetailNoAmount": "{dish} um {time}",
+    "lead": "Die Gerichte, die ihr füttert — gekauft oder selbst gekocht. Beim Eintragen bietet die App zu jeder Mahlzeit die passenden an.",
+    "meal": {
+      "afternoon": "Nachmittagsbrei",
+      "evening": "Abendbrei",
+      "midday": "Mittagsbrei",
+      "morning": "Frühstück"
+    },
+    "mealInSentence": {
+      "afternoon": "Nachmittagsbrei",
+      "evening": "Abendbrei",
+      "midday": "Mittagsbrei",
+      "morning": "Frühstück"
+    },
+    "mealLabel": "Mahlzeit",
+    "name": "Name",
+    "namePlaceholder": "z. B. Pastinake, Gemüse-Kartoffel-Rind",
+    "new": "neu",
+    "none": "Noch nichts angelegt.",
+    "noneForSlot": "Für diese Mahlzeit ist noch nichts angelegt.",
+    "openLast": "noch offen · zuletzt {detail}",
+    "plan": {
+      "afternoon": "Der Abendbrei läuft seit {weeks} Wochen. Nach dem Beikostplan kann jetzt nachmittags der Getreide-Obst-Brei dazukommen.",
+      "evening": "Der Mittagsbrei läuft seit {weeks} Wochen. Nach dem Beikostplan kann jetzt abends der Milch-Getreide-Brei dazukommen.",
+      "morning": "Der Nachmittagsbrei läuft seit {weeks} Wochen. Nach dem Beikostplan können jetzt nach und nach Brotmahlzeiten am Morgen dazukommen.",
+      "note": "Ein Vorschlag aus dem Plan des Netzwerks Gesund ins Leben — kein Muss. Sie zeigt euch, wann sie so weit ist."
+    },
+    "portion": "{n} Portion",
+    "portionFull": "ganze Portion",
+    "portionUnit": "Portion",
+    "portions": "{n} Portionen",
+    "portionsUnit": "Portionen",
+    "remove": "Von der Liste nehmen",
+    "removeHint": "Die schon gefütterten Mahlzeiten bleiben im Verlauf.",
+    "saveEdit": "Änderungen speichern",
+    "saved": "{dish} eingetragen",
+    "sheetTitle": "Beikost",
+    "showAll": "Alle Gerichte ({n})",
+    "showFewer": "Nur passende",
+    "slot": {
+      "afternoon": "Nachmittag",
+      "evening": "Abend",
+      "midday": "Mittag",
+      "morning": "Früh"
+    },
+    "slots": "Passt zu",
+    "slotsHint": "Beim Eintragen erscheint das Gericht zu diesen Mahlzeiten zuerst.",
+    "source": "Herkunft",
+    "sourceLabel": {
+      "bought": "Gekauft",
+      "homemade": "Selbst gekocht"
+    },
+    "spoonsUnit": "Löffel",
+    "suggestion": {
+      "bread": "Brot",
+      "carrot": "Karotte",
+      "grainFruit": "Getreide-Obst-Brei",
+      "milkGrain": "Milch-Getreide-Brei",
+      "milkRice": "Milchreis",
+      "parsnip": "Pastinake",
+      "pumpkin": "Kürbis",
+      "vegPotato": "Gemüse-Kartoffel",
+      "vegPotatoFish": "Gemüse-Kartoffel-Fisch",
+      "vegPotatoGrain": "Gemüse-Kartoffel-Getreide",
+      "vegPotatoMeat": "Gemüse-Kartoffel-Fleisch"
+    },
+    "suggestions": "Vorschläge nach dem Beikostplan",
+    "title": "Beikost",
+    "titleEdit": "Gericht ändern",
+    "titleNew": "Gericht hinzufügen",
+    "todayRegion": "Beikost heute",
+    "unit": {
+      "spoons": "{n} Löffel | {n} Löffel"
+    },
+    "unitSpoons": "Löffel",
+    "which": "Was gibt es?"
+  },
   "stepper": {
     "less": "{step} {unit} weniger",
     "more": "{step} {unit} mehr"
@@ -669,6 +788,8 @@
     "lastFeed": "Letzte Flasche",
     "nextAnyTime": "nächste jederzeit",
     "nextAround": "nächste gegen {time}",
+    "nextSolidsAnyTime": "{meal} wäre jetzt dran",
+    "nextSolidsAround": "{meal} gegen {time}",
     "nextTypical": "Üblich alle {duration} — aus ihrem eigenen Rhythmus geschätzt, keine Vorgabe.",
     "noDiaperYet": "Noch keine Windel eingetragen",
     "none": "noch keine",
