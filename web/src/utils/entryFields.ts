@@ -1,4 +1,11 @@
-import type { Entry, EntryType, MedicineUnit } from "@babydiary/shared";
+import type {
+  Acceptance,
+  Entry,
+  EntryType,
+  MealSlot,
+  MedicineUnit,
+  SolidsUnit,
+} from "@babydiary/shared";
 
 /**
  * Which fields an entry carries, decided by its type.
@@ -26,8 +33,10 @@ export const PERIOD_TYPES = new Set<EntryType>(["sleep", "illness", "absence"]);
  * not make it an event. It has no place in the day list, it must not open a week of its
  * own in the history, and it must not count as an entry somebody made: the conversion in
  * migration 013 would otherwise put a person called "Migration" into "who records".
+ *
+ * A dish on the solids list is the same kind of thing: set up once, never eaten.
  */
-const NOT_AN_EVENT = new Set<EntryType>(["medicineplan"]);
+const NOT_AN_EVENT = new Set<EntryType>(["medicineplan", "dish"]);
 
 export function isEvent(entry: { type: EntryType }): boolean {
   return !NOT_AN_EVENT.has(entry.type);
@@ -56,6 +65,13 @@ export type EntryForm = {
   medicineUnit: MedicineUnit | null;
   /** medicine: the feed it was given with, kept when the dose is edited. */
   withEntryId: string | null;
+  /** solids: which dish, under which name, at which meal, how much and how it went. */
+  dishId: string | null;
+  dishName: string;
+  mealSlot: MealSlot;
+  solidsAmount: number | null;
+  solidsUnit: SolidsUnit;
+  acceptance: Acceptance | null;
   /** A period without an end counts as running; see the sheet. */
   hasEnd: boolean;
   endAt: Date;
@@ -74,6 +90,7 @@ export function entryFields(form: EntryForm): Partial<Entry> {
   const isPeriod = PERIOD_TYPES.has(form.type);
   const isNamed = form.type === "illness" || form.type === "absence";
   const isMedicine = form.type === "medicine";
+  const isSolids = form.type === "solids";
 
   return {
     amountMl: isFeed ? form.amountMl : null,
@@ -93,9 +110,20 @@ export function entryFields(form: EntryForm): Partial<Entry> {
     medicineAmount: isMedicine ? form.medicineAmount : null,
     medicineUnit: isMedicine ? form.medicineUnit : null,
     withEntryId: isMedicine ? form.withEntryId : null,
-    // A dose carries the medicine's name as its label — that is what keeps the history
-    // readable after the medicine has been taken off the list.
-    label: isNamed ? form.label.trim() : isMedicine ? form.medicineName.trim() : null,
+    dishId: isSolids ? form.dishId : null,
+    mealSlot: isSolids ? form.mealSlot : null,
+    solidsAmount: isSolids ? form.solidsAmount : null,
+    solidsUnit: isSolids && form.solidsAmount !== null ? form.solidsUnit : null,
+    acceptance: isSolids ? form.acceptance : null,
+    // A dose carries the medicine's name as its label, a meal its dish's — that is what
+    // keeps the history readable after either has been taken off its list.
+    label: isNamed
+      ? form.label.trim()
+      : isMedicine
+        ? form.medicineName.trim()
+        : isSolids
+          ? form.dishName.trim()
+          : null,
     note: form.note.trim() || null,
   };
 }

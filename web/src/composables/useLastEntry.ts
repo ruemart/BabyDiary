@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { localTimeLabel, type EntryType } from "@babydiary/shared";
 import { useData } from "../stores/data.ts";
-import { useElapsed } from "../i18n/format.ts";
+import { useElapsed, useSolidsAmount } from "../i18n/format.ts";
 import { diaperKey } from "../utils/diaperLabel.ts";
 import type { LocalEntry } from "../db/local.ts";
 import { useI18n } from "vue-i18n";
@@ -27,6 +27,7 @@ export function useLastEntry(
   const { t } = useI18n();
   const data = useData();
   const { since } = useElapsed();
+  const solidsAmount = useSolidsAmount();
 
   /** The same detail the home screen shows, for the kinds that have one. */
   function detailOf(entry: LocalEntry): string {
@@ -36,6 +37,12 @@ export function useLastEntry(
         return t("today.feedDetail", { amount: entry.amountMl, time });
       case "diaper":
         return t("today.diaperDetail", { kind: t(diaperKey(entry.diaper)), time });
+      case "solids": {
+        const amount = solidsAmount(entry.solidsAmount, entry.solidsUnit);
+        return amount
+          ? t("solids.lastDetail", { dish: entry.label, amount, time })
+          : t("solids.lastDetailNoAmount", { dish: entry.label, time });
+      }
       default:
         return t("add.lastAt", { time });
     }

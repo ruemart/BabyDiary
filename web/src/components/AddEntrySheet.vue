@@ -10,6 +10,8 @@ import TimeField from "./TimeField.vue";
 import AmountStepper from "./AmountStepper.vue";
 import FlagToggle from "./FlagToggle.vue";
 import MedicineToggles from "./MedicineToggles.vue";
+import SolidsFields from "./SolidsFields.vue";
+import { useSolidsForm } from "../composables/useSolidsForm.ts";
 import CmField from "./CmField.vue";
 import { useDose } from "../i18n/format.ts";
 import { useLastEntry } from "../composables/useLastEntry.ts";
@@ -103,6 +105,8 @@ const TYPE_GROUPS = computed<{ titleKey: string; types: { value: EntryType; key:
         ...(data.medicines.length
           ? [{ value: "medicine" as const, key: "entry.medicine" }]
           : []),
+        // Same rule as medicine: no tile before there is a dish to choose.
+        ...(data.dishes.length ? [{ value: "solids" as const, key: "entry.solids" }] : []),
       ],
     },
     {
@@ -169,6 +173,8 @@ const medicineId = ref<string | null>(null);
 const medicineAmount = ref("");
 const withEntryId = ref<string | null>(null);
 const temperatureDc = ref<number | null>(null);
+/** solids: the same form and the same guesses as the quick sheet on the home screen. */
+const solidsForm = useSolidsForm();
 
 const chosenMedicine = computed(() =>
   data.medicines.find((plan) => plan.id === medicineId.value),
@@ -270,6 +276,8 @@ watch(open, (isOpen) => {
       existing.medicineAmount === null ? "" : String(existing.medicineAmount);
     withEntryId.value = existing.withEntryId;
     temperatureDc.value = existing.temperatureDc;
+    if (existing.type === "solids") solidsForm.load(existing);
+    else solidsForm.reset(at.value);
     hasEnd.value = existing.endedAt !== null;
     place.value =
       existing.latitude !== null && existing.longitude !== null
@@ -306,10 +314,16 @@ watch(open, (isOpen) => {
       : "";
   withEntryId.value = null;
   temperatureDc.value = null;
+  solidsForm.reset(at.value);
   hasEnd.value = false;
   place.value = null;
   placeQuery.value = "";
   placeResults.value = [];
+});
+
+// Catching up on a meal: the meal of the day follows the time, until picked by hand.
+watch([at, type], ([moment, kind]) => {
+  if (kind === "solids") solidsForm.followTime(moment);
 });
 
 const canSave = computed(() => {
@@ -331,6 +345,9 @@ const canSave = computed(() => {
       );
     case "medicine":
       return medicineId.value !== null;
+    case "solids":
+      // An existing meal whose dish is off the list still has its dish id and its name.
+      return solidsForm.dishId.value !== null;
     default:
       return true;
   }
@@ -365,6 +382,12 @@ function fields() {
     medicineAmount: parsedMedicineAmount(),
     medicineUnit: chosenMedicine.value?.medicineUnit ?? props.entry?.medicineUnit ?? null,
     withEntryId: withEntryId.value,
+    dishId: solidsForm.dishId.value,
+    dishName: solidsForm.chosenDish.value?.label ?? props.entry?.label ?? "",
+    mealSlot: solidsForm.slot.value,
+    solidsAmount: solidsForm.amount.value,
+    solidsUnit: solidsForm.unit.value,
+    acceptance: solidsForm.acceptance.value,
     diaper: diaper.value,
     hasEnd: hasEnd.value,
     endAt: endAt.value,
@@ -489,6 +512,13 @@ async function save() {
           </span>
         </label>
       </template>
+
+      <SolidsFields
+        v-else-if="type === 'solids'"
+        :form="solidsForm"
+        :at="at"
+        :fallback-name="entry?.label ?? null"
+      />
 
       <template v-else-if="type === 'diaper'">
         <div class="field">

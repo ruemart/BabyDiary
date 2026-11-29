@@ -92,6 +92,8 @@
   --bm-growth-soft: #efe6ec;
   --bm-photo: #b5677a; /* dusty rose — milestone and photo */
   --bm-photo-soft: #f7e6ea;
+  --bm-solids: #e0895a; /* carrot — solids. Dark ink on it reads at 5.9:1. */
+  --bm-solids-soft: #fbe9de;
 
   --bm-page: #f7f4ee; /* frosted glass */
   --bm-surface: #ffffff;
@@ -128,6 +130,12 @@
    * is contrast against both surfaces, not separability from bottle, sleep and nappy.
    */
   --bm-chart-medicine: #7b4bab;
+  /*
+   * Solids. The same exception as medicine: a chart of its own, never beside the three
+   * series, its hue standing for "how much" on a single ladder. Checked for contrast
+   * against the surface only (5.0:1 here, 6.5:1 at night).
+   */
+  --bm-chart-solids: #b4532a;
   --bm-chart-grid: #e5ddd3;
   --bm-chart-axis: #6b615f;
   --bm-chart-reference: #2a2028;
@@ -155,6 +163,7 @@
   --bm-sleep-soft: #1c2030;
   --bm-growth-soft: #2b1e26;
   --bm-photo-soft: #301d23;
+  --bm-solids-soft: #35211a;
 
   --bm-shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 6px 20px -8px rgb(0 0 0 / 60%);
   --bm-shadow-lift: 0 2px 4px rgb(0 0 0 / 50%), 0 16px 40px -12px rgb(0 0 0 / 70%);
@@ -165,6 +174,7 @@
   --bm-chart-sleep: #6285cf;
   --bm-chart-diaper: #43a066;
   --bm-chart-medicine: #a684dd;
+  --bm-chart-solids: #e0895a;
   --bm-chart-grid: #322820;
   --bm-chart-axis: #a3948a;
   --bm-chart-reference: #ede0d2;

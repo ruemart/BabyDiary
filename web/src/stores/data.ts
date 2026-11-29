@@ -2,11 +2,15 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 import {
   lifeWeek as calcLifeWeek,
+  topUpFeedIds,
   uuidv7,
+  type Acceptance,
   type Child,
   type Entry,
   type EntryType,
   type InvalidEntry,
+  type MealSlot,
+  type SolidsUnit,
 } from "@babydiary/shared";
 import {
   META_CHILD_ID,
@@ -96,13 +100,63 @@ export const useData = defineStore("data", () => {
   }
 
   /**
+   * The dishes set up under Settings, in the order they were added.
+   *
+   * Like the medicines: empty until somebody sets one up, and the solids button on the
+   * home screen does not appear before then. Which dish is offered first at which meal
+   * is the sheet's business, not this list's.
+   */
+  const dishes = computed(() =>
+    entries.value
+      .filter((e) => e.type === "dish")
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+  );
+
+  /** The most recent meal of solids, if there has been one. */
+  const lastSolids = computed(() => lastOf("solids"));
+
+  /**
+   * Record a meal of solids.
+   *
+   * The dish's name is copied onto the meal for the reason a dose carries its medicine's
+   * name: the dish comes off the list when its week is over, the meal stays in the
+   * history and has to say what it was.
+   */
+  async function logSolids(meal: {
+    dish: LocalEntry;
+    at: Date;
+    slot: MealSlot;
+    amount: number | null;
+    unit: SolidsUnit | null;
+    acceptance: Acceptance | null;
+    note: string | null;
+  }): Promise<string> {
+    const entry = draft("solids", meal.at, {
+      dishId: meal.dish.id,
+      label: meal.dish.label,
+      mealSlot: meal.slot,
+      solidsAmount: meal.amount,
+      solidsUnit: meal.amount === null ? null : meal.unit,
+      acceptance: meal.acceptance,
+      note: meal.note,
+    });
+    await add(entry);
+    return entry.id;
+  }
+
+  /**
    * Prefill for the ml field: the median of the last seven feeds.
    * Median rather than mean, because a single tiny bottle drags the mean noticeably and
    * the prefill would then have to be corrected every time.
+   *
+   * The bottles given straight after solids are left out. 60 ml after the parsnip are a
+   * top-up, and seven of those in a row would make the next bottle on its own come
+   * prefilled at a third of what she drinks.
    */
   const suggestedAmountMl = computed(() => {
+    const topUps = topUpFeedIds(entries.value);
     const recent = byTimeDesc.value
-      .filter((e) => e.type === "feed" && e.amountMl !== null)
+      .filter((e) => e.type === "feed" && e.amountMl !== null && !topUps.has(e.id))
       .slice(0, 7)
       .map((e) => e.amountMl!)
       .sort((a, b) => a - b);
@@ -175,6 +229,13 @@ export const useData = defineStore("data", () => {
       medicineTimesPerDay: null,
       medicineMaxPerDay: null,
       withEntryId: null,
+      dishId: null,
+      mealSlot: null,
+      dishSlots: null,
+      dishSource: null,
+      solidsAmount: null,
+      solidsUnit: null,
+      acceptance: null,
       lifeWeek: null,
       mediaId: null,
       note: null,
@@ -321,6 +382,9 @@ export const useData = defineStore("data", () => {
     activeSleep,
     medicines,
     logMedicine,
+    dishes,
+    lastSolids,
+    logSolids,
     syncFeedDoses,
     suggestedAmountMl,
     currentWeek,

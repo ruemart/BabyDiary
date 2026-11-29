@@ -5,8 +5,10 @@ import {
   getDisplayLocale,
   localDayKey,
   shortDateLabel,
+  portionGlyph,
   type Elapsed,
   type MedicineUnit,
+  type SolidsUnit,
 } from "@babydiary/shared";
 
 /**
@@ -63,6 +65,24 @@ export function useDose() {
     // Only exactly one is singular. Handing 0.5 to the plural rules would be asking a
     // question they were never written to answer — half a pill is "0,5 pills".
     return t(`medicine.unit.${unit}`, { n }, amount === 1 ? 1 : 2);
+  };
+}
+
+/**
+ * An amount of solids as "6 spoons", "¾ portion", "full portion", "1½ portions" — or
+ * nothing at all when nobody said.
+ *
+ * Portions are written as fractions, not decimals: "0,75 Portionen" is what a
+ * spreadsheet says, "¾ Portion" is what a parent says.
+ */
+export function useSolidsAmount() {
+  const { t } = useI18n();
+
+  return (amount: number | null, unit: SolidsUnit | null): string | null => {
+    if (amount === null || unit === null) return null;
+    if (unit === "spoons") return t("solids.unit.spoons", { n: amount }, amount === 1 ? 1 : 2);
+    if (amount === 1) return t("solids.portionFull");
+    return t(amount < 1 ? "solids.portion" : "solids.portions", { n: portionGlyph(amount) });
   };
 }
 

@@ -24,6 +24,10 @@ export const ENTRY_TYPES = [
   "medicine",
   /** A medicine set up under Settings — the list the doses point at. */
   "medicineplan",
+  /** One meal of solids actually given. */
+  "solids",
+  /** A dish set up under Settings — the list the solids meals point at. */
+  "dish",
 ] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -42,6 +46,36 @@ export type SupplyCategory = (typeof SUPPLY_CATEGORIES)[number];
  */
 export const MEDICINE_UNITS = ["drops", "pills", "ml"] as const;
 export type MedicineUnit = (typeof MEDICINE_UNITS)[number];
+
+/**
+ * The meals of the day solids can replace.
+ *
+ * Four, because that is how the German feeding plan counts them: the midday meal comes
+ * first, the evening one about a month later, then the afternoon, and towards the end
+ * of the first year breakfast. Night feeds are not in the list — nothing replaces those
+ * with a spoon.
+ */
+export const MEAL_SLOTS = ["morning", "midday", "afternoon", "evening"] as const;
+export type MealSlot = (typeof MEAL_SLOTS)[number];
+
+/** Where a dish comes from. Cooked at home in batches, or out of a jar. */
+export const DISH_SOURCES = ["homemade", "bought"] as const;
+export type DishSource = (typeof DISH_SOURCES)[number];
+
+/**
+ * How a meal of solids is counted.
+ *
+ * Spoons while it is being introduced — three, then five, then twelve — and portions
+ * once she eats the whole thing and nobody counts spoons any more. Two units rather
+ * than one, because neither converts into the other honestly: a spoon of what, out of a
+ * jar of what size?
+ */
+export const SOLIDS_UNITS = ["spoons", "portions"] as const;
+export type SolidsUnit = (typeof SOLIDS_UNITS)[number];
+
+/** How a meal went. Optional, one tap: what makes "she does not like carrots" visible. */
+export const ACCEPTANCES = ["liked", "okay", "refused"] as const;
+export type Acceptance = (typeof ACCEPTANCES)[number];
 
 export const SEXES = ["female", "male"] as const;
 export type Sex = (typeof SEXES)[number];
@@ -191,6 +225,31 @@ export const entrySchema = z
      */
     withEntryId: z.string().max(64).nullable().default(null),
 
+    /**
+     * solids: which dish this meal was — the id of its `dish`.
+     *
+     * Like a dose and its medicine, the meal ALSO carries the dish's name in `label`: a
+     * dish comes off the list when its week is over, and a history that then reads
+     * "solids" without saying what would be worth nothing.
+     */
+    dishId: z.string().max(64).nullable().default(null),
+    /** solids: which meal of the day it was. Stored, not derived — see migration 015. */
+    mealSlot: z.enum(MEAL_SLOTS).nullable().default(null),
+    /** dish: the meals of the day it suits. What the sheet filters by. */
+    dishSlots: z.array(z.enum(MEAL_SLOTS)).max(MEAL_SLOTS.length).nullable().default(null),
+    /** dish: cooked at home or bought. */
+    dishSource: z.enum(DISH_SOURCES).nullable().default(null),
+    /**
+     * solids: how much, in `solidsUnit`. Null means nobody said.
+     *
+     * Zero is an answer and not the same as null: she refused it, nothing went in. That
+     * day still had a meal offered, which is what the plan counts.
+     */
+    solidsAmount: z.number().min(0).max(200).nullable().default(null),
+    solidsUnit: z.enum(SOLIDS_UNITS).nullable().default(null),
+    /** solids: how it went, if somebody said. */
+    acceptance: z.enum(ACCEPTANCES).nullable().default(null),
+
     /** photo: the week of life the photo counts for (0 = first week of life) */
     lifeWeek: z.number().int().min(0).max(1000).nullable().default(null),
     mediaId: z.string().max(64).nullable().default(null),
@@ -274,6 +333,22 @@ export const entrySchema = z
             e.medicineMaxPerDay >= e.medicineTimesPerDay,
           "medicineMaxPerDay",
           "Die Höchstmenge liegt unter der geplanten Anzahl",
+        );
+        break;
+      case "dish":
+        require(!!e.label?.trim(), "label", "Name fehlt");
+        // A dish that suits no meal would never be offered anywhere.
+        require(!!e.dishSlots?.length, "dishSlots", "Keine Mahlzeit gewählt");
+        break;
+      case "solids":
+        require(!!e.dishId, "dishId", "Gericht fehlt");
+        // The name comes along on every meal, see `dishId`.
+        require(!!e.label?.trim(), "label", "Name fehlt");
+        require(e.mealSlot !== null, "mealSlot", "Mahlzeit fehlt");
+        require(
+          e.solidsAmount === null || e.solidsUnit !== null,
+          "solidsUnit",
+          "Einheit fehlt",
         );
         break;
       case "medicine":

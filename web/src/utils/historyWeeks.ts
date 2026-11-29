@@ -33,6 +33,8 @@ export type DaySummary = {
   totalMl: number;
   feeds: number;
   diapers: number;
+  /** Meals of solids. */
+  solids: number;
   /** Completed sleeps only; one still running has no duration yet. */
   sleepMinutes: number;
   /** Lies in the future — nothing to record there. */
@@ -84,6 +86,7 @@ export function buildWeek(
       totalMl: dayEntries.reduce((sum, e) => sum + (e.spatUp ? 0 : (e.amountMl ?? 0)), 0),
       feeds: dayEntries.filter((e) => e.type === "feed").length,
       diapers: dayEntries.filter((e) => e.type === "diaper").length,
+      solids: dayEntries.filter((e) => e.type === "solids").length,
       sleepMinutes: dayEntries.reduce((sum, e) => sum + sleepDuration(e), 0),
       isFuture: daysBetween(today, key) > 0,
     });

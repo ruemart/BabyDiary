@@ -31,6 +31,13 @@ function entry(over: Partial<Entry> & Pick<Entry, "id">): Entry {
     medicineTimesPerDay: null,
     medicineMaxPerDay: null,
     withEntryId: null,
+    dishId: null,
+    mealSlot: null,
+    dishSlots: null,
+    dishSource: null,
+    solidsAmount: null,
+    solidsUnit: null,
+    acceptance: null,
     diaper: null,
     weightG: null,
     lengthMm: null,
@@ -306,6 +313,49 @@ describe("Every entry type survives the round trip", () => {
     expect(byId.get("dose")!.medicineAmount).toBe(5);
     // The ceiling is the plan's business, never the individual dose's.
     expect(byId.get("dose")!.medicineMaxPerDay).toBeNull();
+  });
+
+  /**
+   * A dish and a meal of solids. The dish's meals of the day are a list in a single
+   * text column — the round trip has to give back the same list, in the same order.
+   */
+  it("keeps a dish and its meals apart, and the dish's meals of the day intact", () => {
+    store.applyChanges(
+      CHILD_ID,
+      [
+        entry({
+          id: "dish",
+          type: "dish",
+          amountMl: null,
+          label: "Milchreis",
+          dishSlots: ["afternoon", "evening"],
+          dishSource: "homemade",
+        }),
+        entry({
+          id: "meal",
+          type: "solids",
+          amountMl: null,
+          label: "Milchreis",
+          dishId: "dish",
+          mealSlot: "evening",
+          solidsAmount: 0.75,
+          solidsUnit: "portions",
+          acceptance: "liked",
+        }),
+      ],
+      null,
+    );
+
+    const byId = new Map(store.entriesSince(CHILD_ID, 0).map((e) => [e.id, e]));
+    expect(byId.get("dish")!.dishSlots).toEqual(["afternoon", "evening"]);
+    expect(byId.get("dish")!.dishSource).toBe("homemade");
+    expect(byId.get("meal")!.dishId).toBe("dish");
+    expect(byId.get("meal")!.mealSlot).toBe("evening");
+    expect(byId.get("meal")!.solidsAmount).toBe(0.75);
+    expect(byId.get("meal")!.solidsUnit).toBe("portions");
+    expect(byId.get("meal")!.acceptance).toBe("liked");
+    // A meal has no list of meals of the day; only the dish does.
+    expect(byId.get("meal")!.dishSlots).toBeNull();
   });
 });
 

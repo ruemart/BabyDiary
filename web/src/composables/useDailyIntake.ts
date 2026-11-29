@@ -57,7 +57,14 @@ export function useDailyIntake(
     const latestWeight = entries()
       .filter((e) => e.type === "growth" && e.weightG !== null)
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]?.weightG;
-    const orientationMl = latestWeight ? Math.round(latestWeight / 6 / 10) * 10 : null;
+    /*
+     * Gone once solids have started: the sixth is a rule for milk ALONE, and next to a
+     * lunch of solids it would make every day look short of milk. The child's own usual
+     * amount below stays — it moves with her.
+     */
+    const solidsStarted = entries().some((e) => e.type === "solids");
+    const orientationMl =
+      latestWeight && !solidsStarted ? Math.round(latestWeight / 6 / 10) * 10 : null;
 
     // Her own average over the last complete days — more meaningful than any
     // population figure, because it belongs to this child.
