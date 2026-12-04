@@ -69,6 +69,25 @@ export function useDose() {
 }
 
 /**
+ * Weight and length as the language writes them: "7,4 kg" and "66,5 cm" in German,
+ * "7.4 kg" and "66.5 cm" in English.
+ *
+ * `toFixed` wrote "7.400 kg" into the German history — a full stop where German has its
+ * thousands separator, so the line read as seven tonnes. Trailing zeros go too: a scale
+ * that shows 7.4 was not claiming a precision of grams.
+ */
+export function useMeasurement() {
+  const number = (value: number, digits: number) =>
+    new Intl.NumberFormat(getDisplayLocale(), { maximumFractionDigits: digits }).format(value);
+
+  return {
+    kg: (grams: number) => `${number(grams / 1000, 3)} kg`,
+    cm: (mm: number) => `${number(mm / 10, 1)} cm`,
+    cmNumber: (mm: number) => number(mm / 10, 1),
+  };
+}
+
+/**
  * An amount of solids as "6 spoons", "¾ portion", "full portion", "1½ portions" — or
  * nothing at all when nobody said.
  *

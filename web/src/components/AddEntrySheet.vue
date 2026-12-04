@@ -13,7 +13,10 @@ import MedicineToggles from "./MedicineToggles.vue";
 import SolidsFields from "./SolidsFields.vue";
 import { useSolidsForm } from "../composables/useSolidsForm.ts";
 import CmField from "./CmField.vue";
+import WeightField from "./WeightField.vue";
 import { useDose } from "../i18n/format.ts";
+import { useConfirmToast } from "../composables/useConfirmations.ts";
+import { localDayKey } from "@babydiary/shared";
 import { useLastEntry } from "../composables/useLastEntry.ts";
 import { useTickingNow } from "../composables/useTickingNow.ts";
 import { useI18n } from "vue-i18n";
@@ -362,13 +365,6 @@ function tempFrom(value: string): number | null {
   return Math.round(parsed * 10);
 }
 
-function num(value: string): number | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? Math.round(parsed) : null;
-}
-
 /** Everything the sheet holds, handed to the rule that decides what the type keeps. */
 function fields() {
   return entryFields({
@@ -398,6 +394,46 @@ function fields() {
     headMm: headMm.value,
     label: label.value,
     note: note.value,
+  });
+}
+
+/**
+ * The last weighing before this one — what a new weight is compared against, so that a
+ * slipped unit is noticed in the form rather than in the chart. The entry being edited
+ * is not its own predecessor.
+ */
+const previousWeight = computed(() => {
+  const before = at.value.toISOString();
+  const last = data.byTimeDesc.find(
+    (e) =>
+      e.type === "growth" &&
+      e.weightG !== null &&
+      e.id !== props.entry?.id &&
+      e.startedAt < before,
+  );
+  return last ? { grams: last.weightG!, day: localDayKey(last.startedAt, data.timezone) } : null;
+});
+
+const confirm = useConfirmToast();
+
+/**
+ * Remove the entry being edited, with a way back.
+ *
+ * Deleting is soft anyway (the other phone has to learn of it), so bringing it back is
+ * the same entry marked alive again — not a copy, and nothing lost in between.
+ */
+async function removeEntry() {
+  const existing = props.entry;
+  if (!existing) return;
+  await data.remove(existing.id);
+  open.value = false;
+  confirm({
+    headline: t("add.deleted"),
+    description: t("undo.tapToRestore"),
+    color: "success",
+    clickable: true,
+    duration: 5000,
+    onClick: () => void data.update({ ...existing, deleted: false }),
   });
 }
 
@@ -543,17 +579,13 @@ async function save() {
       </template>
 
       <template v-else-if="type === 'growth'">
+        <!-- Weight on a row of its own: the line under it says back what was understood,
+             and that line needs the width. -->
+        <WeightField v-model="weightG" :label="$t('add.weight')" :previous="previousWeight" />
         <div class="grid">
-          <label class="field">
-            <span class="field__label">{{ $t("add.weight") }}</span>
-            <span class="field__group">
-              <input :value="weightG ?? ''" type="number" inputmode="numeric" @input="weightG = num(($event.target as HTMLInputElement).value)" />
-              <span class="field__unit">g</span>
-            </span>
-          </label>
           <CmField v-model="lengthMm" :label="$t('add.length')" />
+          <CmField v-model="headMm" :label="$t('add.head')" />
         </div>
-        <CmField v-model="headMm" :label="$t('add.head')" />
       </template>
 
       <template v-else-if="type === 'illness'">
@@ -680,6 +712,13 @@ async function save() {
         </span>
         <textarea v-model="note" rows="2" />
       </label>
+
+      <!-- Deleting where the entry is open. The small cross in the history row was the
+           only way, and tapping the row — the obvious move for "this one is wrong" —
+           led to a sheet that could change the entry but not remove it. -->
+      <button v-if="isEditing" class="remove" type="button" @click="removeEntry">
+        {{ $t("add.delete") }}
+      </button>
     </div>
 
     <template #actions>
@@ -983,6 +1022,17 @@ async function save() {
   background: var(--bm-diaper);
   border-color: transparent;
   color: #fff;
+}
+
+.remove {
+  min-height: 3rem;
+  border: 1px solid color-mix(in srgb, var(--bm-photo) 50%, transparent);
+  border-radius: 1.125rem;
+  background: transparent;
+  color: var(--bm-photo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .save {

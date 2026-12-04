@@ -11,10 +11,12 @@ import SolidsChart from "../components/charts/SolidsChart.vue";
 import { useSolidsStats } from "../composables/useSolidsStats.ts";
 import BathCalendar from "../components/charts/BathCalendar.vue";
 import GrowthChart from "../components/charts/GrowthChart.vue";
-import { ageInDays, calendarDateLabel } from "@babydiary/shared";
+import { ageInDays, calendarDateLabel, localDayKey } from "@babydiary/shared";
 import { zScore, zToPercentile, type GrowthMeasure } from "../data/who/index.ts";
 import { useI18n } from "vue-i18n";
-import { useDuration } from "../i18n/format.ts";
+import { useDuration, useMeasurement } from "../i18n/format.ts";
+import AddEntrySheet from "../components/AddEntrySheet.vue";
+import type { LocalEntry } from "../db/local.ts";
 
 const { t } = useI18n();
 const duration = useDuration();
@@ -92,6 +94,44 @@ const growthPoints = computed(() => {
     .filter((p): p is { ageDays: number; value: number } => p !== null)
     .sort((a, b) => a.ageDays - b.ageDays);
 });
+
+/**
+ * The measurements behind the curve, newest first, each one tappable.
+ *
+ * A wrong point is noticed HERE — a seven-gram baby drags the whole curve to the floor —
+ * and until now there was nothing here to do about it: correcting meant knowing the day
+ * and finding the entry in the history. Now the point's row opens the same sheet the
+ * history does, with its delete button.
+ */
+const measure = useMeasurement();
+const showAllMeasurements = ref(false);
+const MEASUREMENTS_SHOWN = 4;
+
+const measurements = computed(() =>
+  data.byTimeDesc
+    .filter((e) => e.type === "growth")
+    .filter((e) => (growthMeasure.value === "weight" ? e.weightG !== null : e.lengthMm !== null))
+    .map((e) => ({
+      entry: e,
+      date: calendarDateLabel(localDayKey(e.startedAt, data.timezone)),
+      value:
+        growthMeasure.value === "weight" ? measure.kg(e.weightG!) : measure.cm(e.lengthMm!),
+    })),
+);
+
+const visibleMeasurements = computed(() =>
+  showAllMeasurements.value
+    ? measurements.value
+    : measurements.value.slice(0, MEASUREMENTS_SHOWN),
+);
+
+const editing = ref<LocalEntry | null>(null);
+const editOpen = ref(false);
+
+function editMeasurement(entry: LocalEntry) {
+  editing.value = entry;
+  editOpen.value = true;
+}
 
 /** The current percentile rank — the number people are asked about at the doctor's. */
 const currentPercentile = computed(() => {
@@ -249,8 +289,33 @@ const trendText = computed(() => {
         <p class="card__note">
           {{ $t("charts.percentileNote") }}
         </p>
+
+        <h3 class="measurements__title">{{ $t("charts.measurements") }}</h3>
+        <ul class="measurements">
+          <li v-for="row in visibleMeasurements" :key="row.entry.id">
+            <button type="button" class="measurement" @click="editMeasurement(row.entry)">
+              <span class="measurement__date">{{ row.date }}</span>
+              <span class="measurement__value bm-tabular">{{ row.value }}</span>
+              <span class="measurement__edit">{{ $t("charts.measurementEdit") }}</span>
+            </button>
+          </li>
+        </ul>
+        <button
+          v-if="measurements.length > MEASUREMENTS_SHOWN"
+          type="button"
+          class="measurements__more"
+          @click="showAllMeasurements = !showAllMeasurements"
+        >
+          {{
+            showAllMeasurements
+              ? $t("charts.measurementsFewer")
+              : $t("charts.measurementsAll", { n: measurements.length })
+          }}
+        </button>
       </template>
     </section>
+
+    <AddEntrySheet v-model:open="editOpen" :entry="editing" />
   </div>
 </template>
 
@@ -343,6 +408,64 @@ const trendText = computed(() => {
   color: var(--bm-ink-soft);
   font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.measurements__title {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+}
+
+.measurements {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.measurements li + li {
+  border-top: 1px solid var(--bm-hairline);
+}
+
+.measurement {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  border: none;
+  background: none;
+  color: var(--bm-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.measurement__date {
+  flex: 1;
+  color: var(--bm-ink-soft);
+  font-size: 0.875rem;
+}
+
+.measurement__value {
+  font-weight: 600;
+}
+
+.measurement__edit {
+  font-size: 0.8125rem;
+  color: var(--bm-ink-soft);
+  text-decoration: underline;
+}
+
+.measurements__more {
+  align-self: flex-start;
+  padding: 0.2rem 0;
+  border: none;
+  background: none;
+  color: var(--bm-ink-soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .card__note {

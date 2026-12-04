@@ -2,6 +2,7 @@
 import { reactive, watch } from "vue";
 import type { Child, Sex } from "@babydiary/shared";
 import CmField from "./CmField.vue";
+import WeightField from "./WeightField.vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -26,13 +27,6 @@ const SEX_OPTIONS: { value: Sex; key: string }[] = [
   { value: "male", key: "child.boy" },
 ];
 
-/** Number input: an empty field has to become null, not 0. */
-function toNumber(value: string): number | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? Math.round(parsed) : null;
-}
 </script>
 
 <template>
@@ -76,19 +70,7 @@ function toNumber(value: string): number | null {
     </label>
 
     <div class="row">
-      <label class="field">
-        <span class="field__label">{{ $t("child.birthWeight") }}</span>
-        <span class="field__input-group">
-          <input
-            :value="form.birthWeightG ?? ''"
-            type="number"
-            inputmode="numeric"
-            min="0"
-            @input="form.birthWeightG = toNumber(($event.target as HTMLInputElement).value)"
-          />
-          <span class="field__unit">g</span>
-        </span>
-      </label>
+      <WeightField v-model="form.birthWeightG" :label="$t('child.birthWeight')" />
 
       <CmField v-model="form.birthLengthMm" :label="$t('child.birthLength')" />
     </div>
@@ -138,17 +120,6 @@ function toNumber(value: string): number | null {
   font: inherit;
   /* 16 px: below that, iOS zooms into the field on focus. */
   font-size: 1rem;
-}
-
-.field__input-group {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.field__unit {
-  color: var(--bm-ink-soft);
-  font-size: 0.9rem;
 }
 
 .row {
