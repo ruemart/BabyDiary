@@ -10,6 +10,8 @@
     "amount": "Menge",
     "changePlace": "ändern",
     "condition": "Zustand",
+    "delete": "Eintrag löschen",
+    "deleted": "Eintrag gelöscht",
     "end": "Ende",
     "endKnown": "Ende ist schon bekannt",
     "endPickBelow": "Zeitpunkt unten wählen",
@@ -118,6 +120,10 @@
     "lighter": "leichter oder gleich schwer",
     "measureAria": "Messgröße",
     "measured": "Gemessen",
+    "measurementEdit": "ändern",
+    "measurements": "Messungen",
+    "measurementsAll": "Alle {n} anzeigen",
+    "measurementsFewer": "Weniger anzeigen",
     "medicine": "Medikamente",
     "medicineCell": {
       "complete": "{n}× gegeben",
@@ -837,6 +843,7 @@
     "wereIn": "In Woche {n} wart ihr in {place}."
   },
   "undo": {
+    "tapToRestore": "Tippen zum Wiederherstellen",
     "tapToUndo": "Tippen zum Rückgängigmachen"
   },
   "vaccine": {
@@ -888,5 +895,12 @@
     "title": "Wochenband",
     "toThisWeek": "Zu dieser Woche",
     "upcoming": "Demnächst"
+  },
+  "weight": {
+    "farFromLast": "Deutlich anders als zuletzt ({weight} am {date}) — stimmt die Zahl?",
+    "hint": "In kg oder g — 7,4 und 7400 meinen dasselbe.",
+    "inGrams": "= {g} g",
+    "inKg": "= {kg} kg",
+    "placeholder": "z. B. 7,4"
   }
 }

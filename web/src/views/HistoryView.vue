@@ -17,7 +17,7 @@ import BackdateFab from "../components/BackdateFab.vue";
 import { numberWithinDay } from "../utils/dayOrdinals.ts";
 import { availableWeeks, buildWeek, dayAfterWeekChange } from "../utils/historyWeeks.ts";
 import { useI18n } from "vue-i18n";
-import { useDose, useDuration, useSolidsAmount } from "../i18n/format.ts";
+import { useDose, useDuration, useMeasurement, useSolidsAmount } from "../i18n/format.ts";
 import { firstTimeMealIds } from "../utils/solids.ts";
 
 
@@ -25,6 +25,7 @@ const { t } = useI18n();
 const duration = useDuration();
 const dose = useDose();
 const solidsAmount = useSolidsAmount();
+const measure = useMeasurement();
 const data = useData();
 
 /**
@@ -155,10 +156,11 @@ function describe(entry: LocalEntry): string {
         ? t("describe.until", { time: localTimeLabel(entry.endedAt, data.timezone) })
         : t("describe.running");
     case "growth":
+      // Through the measurement formatter: "7.400 kg" reads as seven tonnes in German.
       return [
-        entry.weightG ? `${(entry.weightG / 1000).toFixed(3)} kg` : null,
-        entry.lengthMm ? `${(entry.lengthMm / 10).toFixed(1)} cm` : null,
-        entry.headMm ? t("describe.head", { cm: (entry.headMm / 10).toFixed(1) }) : null,
+        entry.weightG ? measure.kg(entry.weightG) : null,
+        entry.lengthMm ? measure.cm(entry.lengthMm) : null,
+        entry.headMm ? t("describe.head", { cm: measure.cmNumber(entry.headMm) }) : null,
       ]
         .filter(Boolean)
         .join(" · ");
