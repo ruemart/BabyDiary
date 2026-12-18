@@ -46,11 +46,34 @@ function describeIssues(issues: { path: (string | number)[]; message: string }[]
     .join("; ");
 }
 
-const ALLOWED_IMAGE_TYPES = new Map([
+/**
+ * What may be uploaded, and the extension it is stored under.
+ *
+ * Images for the weekly photo and the packaging, and — since the soothing voice — sound.
+ * The app converts every recording to WAV before uploading, because WAV is the one
+ * format both phones can play no matter which of them recorded it: an iPhone records
+ * AAC in MP4, Chrome on Android Opus in WebM, and not every phone plays the other's.
+ * The two original formats are accepted all the same, as the fallback for a phone that
+ * cannot decode its own recording; the one that made it can always play it back.
+ */
+const ALLOWED_MEDIA_TYPES = new Map([
   ["image/jpeg", ".jpg"],
   ["image/png", ".png"],
   ["image/webp", ".webp"],
+  ["audio/wav", ".wav"],
+  ["audio/x-wav", ".wav"],
+  ["audio/mp4", ".m4a"],
+  ["audio/webm", ".webm"],
 ]);
+
+const MEDIA_MIME: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".webm": "audio/webm",
+};
 
 export async function buildApp(
   app: FastifyInstance,
@@ -254,7 +277,8 @@ export async function buildApp(
     const file = await req.file();
     if (!file) return reply.code(400).send({ error: "no_file" });
 
-    const ext = ALLOWED_IMAGE_TYPES.get(file.mimetype);
+    // The browser may add parameters ("audio/webm;codecs=opus"); the type is what counts.
+    const ext = ALLOWED_MEDIA_TYPES.get(file.mimetype.split(";")[0]!.trim().toLowerCase());
     if (!ext) return reply.code(415).send({ error: "unsupported_type", got: file.mimetype });
 
     const id = uuidv7();
@@ -267,23 +291,21 @@ export async function buildApp(
     }
     await writeFile(path, buffer);
 
-    req.log.info({ id, bytes: buffer.length, mime: file.mimetype }, "image stored");
+    req.log.info({ id, bytes: buffer.length, mime: file.mimetype }, "media stored");
     return { mediaId: `${id}${ext}`, bytes: buffer.length };
   });
 
   app.get<{ Params: { id: string } }>("/api/media/:id", async (req, reply) => {
     const id = req.params.id;
     // Path traversal: only allow the names we handed out ourselves.
-    if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(id)) {
+    if (!/^[a-f0-9-]{36}\.(jpg|png|webp|wav|m4a|webm)$/.test(id)) {
       return reply.code(400).send({ error: "bad_id" });
     }
     const path = join(config.mediaDir, id);
     try {
       const info = await stat(path);
-      const mime = extname(id) === ".png" ? "image/png"
-        : extname(id) === ".webp" ? "image/webp"
-        : "image/jpeg";
-      // Images never change — the file name contains the id.
+      const mime = MEDIA_MIME[extname(id)] ?? "application/octet-stream";
+      // Media never changes — the file name contains the id.
       reply.header("cache-control", "private, max-age=31536000, immutable");
       reply.header("content-type", mime);
       reply.header("content-length", info.size);

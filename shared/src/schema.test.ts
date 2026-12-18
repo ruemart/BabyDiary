@@ -175,3 +175,16 @@ describe("A meal of solids", () => {
     expect(parse({ ...meal, solidsAmount: 0, acceptance: "refused" }).success).toBe(true);
   });
 });
+
+/** A voice for soothing: whose it is, and the recording. Nothing else means anything. */
+describe("A recorded voice", () => {
+  it("needs a name and a recording", () => {
+    expect(reasons(parse({ type: "voice" }))).toEqual(
+      expect.arrayContaining(["label", "mediaId"]),
+    );
+    expect(
+      parse({ type: "voice", label: "Mama", mediaId: "0192f5a0-1234-7abc-8def-0123456789ab.wav" })
+        .success,
+    ).toBe(true);
+  });
+});

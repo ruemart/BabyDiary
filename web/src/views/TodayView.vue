@@ -18,6 +18,8 @@ import { diaperKey } from "../utils/diaperLabel.ts";
 import { useUndo } from "../composables/useUndo.ts";
 import FeedSheet from "../components/FeedSheet.vue";
 import SolidsSheet from "../components/SolidsSheet.vue";
+import SootheSheet from "../components/SootheSheet.vue";
+import { formatRemaining, useSoothe } from "../composables/useSoothe.ts";
 import { nextPlanStep } from "../data/solidsPlan.ts";
 import PhotoNudge from "../components/PhotoNudge.vue";
 import BackdateFab from "../components/BackdateFab.vue";
@@ -168,6 +170,20 @@ const solidsButtonHint = computed(() => {
   const states = slotStates(data.entries, data.timezone, now.value);
   const due = [...states.values()].find((s) => s.active && s.onDay.length === 0);
   return due?.last.label ?? data.lastSolids?.label ?? "";
+});
+
+/* ── Beruhigen ─────────────────────────────────────────────────────────────── */
+
+const soothe = useSoothe();
+const sootheSheetOpen = ref(false);
+
+/** "noch 12:31", "läuft, bis ihr stoppt" — what the line under the voice says. */
+const sootheStatus = computed(() => {
+  if (soothe.state.phase === "finishing") return t("soothe.finishing");
+  const left = soothe.remainingSeconds.value;
+  return left === null
+    ? t("soothe.endlessRunning")
+    : t("soothe.remaining", { time: formatRemaining(left) });
 });
 
 /** Everything currently running — sleep, illness, being away. Several at once possible. */
@@ -560,8 +576,24 @@ async function startSleep() {
 
     <!-- What is currently running. One tap ends it at the present moment — without
          having had to ask for the end when it started. -->
-    <section v-if="openPeriods.length" class="running" :aria-label="$t('today.running')">
+    <section
+      v-if="openPeriods.length || soothe.state.phase !== 'idle'"
+      class="running"
+      :aria-label="$t('today.running')"
+    >
       <p class="running__title">{{ $t("today.running") }}</p>
+      <!-- The voice, while it plays. Not an entry — nothing is recorded — but it is the
+           thing currently running in the room, and its stop belongs with the others. -->
+      <div v-if="soothe.state.phase !== 'idle'" class="running__item">
+        <span class="running__dot running__dot--soothe" aria-hidden="true" />
+        <button class="running__body running__body--button" type="button" @click="sootheSheetOpen = true">
+          <span class="running__label">{{ $t("soothe.playing", { name: soothe.state.voice?.name }) }}</span>
+          <span class="running__since bm-tabular">{{ sootheStatus }}</span>
+        </button>
+        <button class="running__stop" type="button" @click="soothe.stop()">
+          {{ $t("soothe.stop") }}
+        </button>
+      </div>
       <div v-for="period in openPeriods" :key="period.id" class="running__item">
         <span class="running__dot" :class="`running__dot--${period.kind}`" aria-hidden="true" />
         <span class="running__body">
@@ -632,6 +664,20 @@ async function startSleep() {
           {{ $t("today.bath") }}
         </button>
       </div>
+
+      <!-- Only once a voice has been recorded — before that it would open an empty list. -->
+      <button
+        v-if="data.voices.length"
+        class="soothe"
+        :class="{ 'soothe--on': soothe.state.phase !== 'idle' }"
+        type="button"
+        @click="sootheSheetOpen = true"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" stroke-linecap="round" />
+        </svg>
+        <span>{{ $t("soothe.button") }}</span>
+      </button>
     </section>
 
     <!-- Hinweise: beobachtend formuliert, nie beurteilend. -->
@@ -649,6 +695,7 @@ async function startSleep() {
 
     <FeedSheet v-model:open="feedSheetOpen" />
     <SolidsSheet v-model:open="solidsSheetOpen" :meal="solidsSheetSlot" />
+    <SootheSheet v-model:open="sootheSheetOpen" />
     <BackdateFab />
   </div>
 </template>
@@ -1172,6 +1219,20 @@ async function startSleep() {
 .running__dot--absence {
   background: var(--bm-growth);
 }
+.running__dot--soothe {
+  background: var(--bm-soothe);
+}
+
+/* The voice's line opens its sheet: the body is a button, but must not look like one. */
+.running__body--button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 
 .running__body {
   flex: 1;
@@ -1228,6 +1289,33 @@ async function startSleep() {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.soothe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  border: 1px solid var(--bm-hairline);
+  border-radius: 1.125rem;
+  background: var(--bm-soothe-soft);
+  color: var(--bm-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.soothe svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* While a voice plays, the button says so by its colour — the words are in the list above. */
+.soothe--on {
+  background: var(--bm-soothe);
+  border-color: transparent;
+  color: #fff;
 }
 
 .bath svg {

@@ -34,9 +34,10 @@ export const PERIOD_TYPES = new Set<EntryType>(["sleep", "illness", "absence"]);
  * own in the history, and it must not count as an entry somebody made: the conversion in
  * migration 013 would otherwise put a person called "Migration" into "who records".
  *
- * A dish on the solids list is the same kind of thing: set up once, never eaten.
+ * A dish on the solids list is the same kind of thing: set up once, never eaten — and so
+ * is a recorded voice for soothing.
  */
-const NOT_AN_EVENT = new Set<EntryType>(["medicineplan", "dish"]);
+const NOT_AN_EVENT = new Set<EntryType>(["medicineplan", "dish", "voice"]);
 
 export function isEvent(entry: { type: EntryType }): boolean {
   return !NOT_AN_EVENT.has(entry.type);

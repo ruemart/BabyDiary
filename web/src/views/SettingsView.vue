@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useToast } from "sit-onyx";
-import type { Child } from "@babydiary/shared";
+import { calendarDateLabel, localDayKey, type Child } from "@babydiary/shared";
 import { useData } from "../stores/data.ts";
 import { appearance, setAppearance, type AppearanceSetting } from "../composables/useAppearance.ts";
 import { confirmations, setConfirmations } from "../composables/useConfirmations.ts";
@@ -9,6 +9,7 @@ import { wipeLocal } from "../db/local.ts";
 import ChildForm from "../components/ChildForm.vue";
 import MedicineSheet from "../components/MedicineSheet.vue";
 import DishSheet from "../components/DishSheet.vue";
+import VoiceSheet from "../components/VoiceSheet.vue";
 import type { LocalEntry } from "../db/local.ts";
 import { useDose } from "../i18n/format.ts";
 import { onMounted } from "vue";
@@ -89,6 +90,21 @@ function dishDetail(dish: LocalEntry): string {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/* ── Beruhigen ──────────────────────────────────────────────────────────────── */
+
+const voiceSheetOpen = ref(false);
+const editingVoice = ref<LocalEntry | null>(null);
+
+function addVoice() {
+  editingVoice.value = null;
+  voiceSheetOpen.value = true;
+}
+
+function editVoice(voice: LocalEntry) {
+  editingVoice.value = voice;
+  voiceSheetOpen.value = true;
 }
 
 const activeRegion = computed(() => regionByCode(form.value.region));
@@ -304,6 +320,34 @@ async function signOut() {
 
       <button class="secondary" type="button" @click="addDish">
         {{ $t("solids.add") }}
+      </button>
+    </section>
+
+    <!-- Soothing: the recorded voices the home screen can play in a loop. Like the lists
+         below and above it, empty until somebody records one, and the button on the
+         home screen only appears then. -->
+    <section class="card">
+      <h2 class="card__title">{{ $t("soothe.title") }}</h2>
+      <p class="card__lead">{{ $t("soothe.lead") }}</p>
+
+      <p v-if="data.voices.length === 0" class="card__note">{{ $t("soothe.none") }}</p>
+
+      <ul v-else class="meds">
+        <li v-for="voice in data.voices" :key="voice.id">
+          <button type="button" class="med" @click="editVoice(voice)">
+            <span class="med__text">
+              <span class="med__name">{{ voice.label }}</span>
+              <span class="med__detail">
+                {{ $t("soothe.recordedOn", { date: calendarDateLabel(localDayKey(voice.startedAt, data.timezone)) }) }}
+              </span>
+            </span>
+            <span class="med__edit">{{ $t("soothe.edit") }}</span>
+          </button>
+        </li>
+      </ul>
+
+      <button class="secondary" type="button" @click="addVoice">
+        {{ $t("soothe.add") }}
       </button>
     </section>
 
@@ -532,6 +576,7 @@ async function signOut() {
 
     <MedicineSheet v-model:open="medicineSheetOpen" :plan="editingMedicine" />
     <DishSheet v-model:open="dishSheetOpen" :dish="editingDish" />
+    <VoiceSheet v-model:open="voiceSheetOpen" :voice="editingVoice" />
   </div>
 </template>
 

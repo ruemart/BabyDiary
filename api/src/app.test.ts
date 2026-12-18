@@ -11,6 +11,10 @@ const INVITE = "test-household-secret-0123456789";
 process.env["HOUSEHOLD_SECRET"] = INVITE;
 process.env["COOKIE_SECRET"] = "test-cookie-secret-0123456789abc";
 process.env["COOKIE_SECURE"] = "false";
+// Uploads land in a temporary folder. Without this the media directory defaults to
+// ../data/media — the live one, next to the production database.
+const MEDIA_DIR = mkdtempSync(join(tmpdir(), "bm-media-"));
+process.env["MEDIA_DIR"] = MEDIA_DIR;
 
 const { buildApp } = await import("./app.ts");
 const { createStore, openDatabase } = await import("./db.ts");
@@ -344,6 +348,65 @@ describe("Media", () => {
       headers: { cookie: jar },
     });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+/** A multipart body with one file, the way a browser sends it. */
+function multipartBody(mime: string, bytes: Buffer, filename = "file") {
+  const boundary = "----bm-test-boundary";
+  const head = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+      `Content-Type: ${mime}\r\n\r\n`,
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return {
+    payload: Buffer.concat([head, bytes, tail]),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+}
+
+/**
+ * The soothing voice is stored as media like a photo. It has to come back with its own
+ * type — an audio element handed "image/jpeg" plays nothing.
+ */
+describe("Sound as media", () => {
+  async function upload(mime: string, bytes = Buffer.from("RIFF....WAVEfmt ")) {
+    const jar = await login();
+    const body = multipartBody(mime, bytes);
+    return app.inject({
+      method: "POST",
+      url: "/api/media",
+      headers: { cookie: jar, "content-type": body.contentType },
+      payload: body.payload,
+    });
+  }
+
+  it("stores a WAV recording and hands it back as audio", async () => {
+    const bytes = Buffer.from("RIFF\x24\x00\x00\x00WAVEfmt test-bytes");
+    const res = await upload("audio/wav", bytes);
+    expect(res.statusCode).toBe(200);
+    const { mediaId } = res.json() as { mediaId: string };
+    expect(mediaId).toMatch(/\.wav$/);
+
+    const jar = await login();
+    const back = await app.inject({ method: "GET", url: `/api/media/${mediaId}`, headers: { cookie: jar } });
+    expect(back.statusCode).toBe(200);
+    expect(back.headers["content-type"]).toBe("audio/wav");
+    expect(back.rawPayload.equals(bytes)).toBe(true);
+  });
+
+  /** The fallback when a phone cannot convert its own recording. */
+  it("takes the phones' own recording formats, codec parameters and all", async () => {
+    const webm = await upload("audio/webm;codecs=opus");
+    expect(webm.statusCode).toBe(200);
+    expect((webm.json() as { mediaId: string }).mediaId).toMatch(/\.webm$/);
+    const mp4 = await upload("audio/mp4");
+    expect((mp4.json() as { mediaId: string }).mediaId).toMatch(/\.m4a$/);
+  });
+
+  it("refuses anything else", async () => {
+    expect((await upload("audio/mpeg")).statusCode).toBe(415);
+    expect((await upload("text/html")).statusCode).toBe(415);
   });
 });
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watchEffect } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import { OnyxToast } from "sit-onyx";
 import { appName } from "@babydiary/shared";
@@ -8,6 +8,8 @@ import { checkSession, fetchDefaultRegion } from "./sync.ts";
 import { wipeLocal } from "./db/local.ts";
 import BottomNav from "./components/BottomNav.vue";
 import SetupWizard from "./components/SetupWizard.vue";
+import SootheBar from "./components/SootheBar.vue";
+import { useSoothe } from "./composables/useSoothe.ts";
 
 const data = useData();
 const route = useRoute();
@@ -48,6 +50,27 @@ watchEffect(() => {
     .querySelector('meta[name="apple-mobile-web-app-title"]')
     ?.setAttribute("content", name);
 });
+
+/**
+ * The recorded voices, fetched as soon as the app knows them.
+ *
+ * At the cot there is no time to wait for a download, and maybe no connection either —
+ * and an iPhone only starts sound straight out of a tap, so the recording has to be
+ * there before the tap. Fetched once per start; the service worker keeps the files.
+ */
+const soothe = useSoothe();
+watch(
+  () => (authenticated.value ? data.voices.map((v) => v.mediaId ?? "").join(",") : ""),
+  (ids) => {
+    if (ids) soothe.warm(ids.split(",").filter(Boolean));
+  },
+  { immediate: true },
+);
+
+/** Every screen but the home screen, which shows the voice in its own list. */
+const showSootheBar = computed(
+  () => showShell.value && soothe.state.phase !== "idle" && route.name !== "heute",
+);
 
 const needsSetup = computed(
   () =>
@@ -165,6 +188,7 @@ function onVisibility() {
 
     <template v-else>
       <main class="app__content" :class="{ 'app__content--with-nav': showShell }">
+        <SootheBar v-if="showSootheBar" />
         <RouterView />
       </main>
       <BottomNav v-if="showShell" />

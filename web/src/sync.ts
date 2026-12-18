@@ -151,8 +151,18 @@ export async function redeemInvite(token: string, name: string): Promise<boolean
 }
 
 export async function uploadImage(file: Blob): Promise<string> {
+  return uploadMedia(file, "foto.jpg");
+}
+
+/**
+ * Any file the server keeps as media — a photo, or a recorded voice.
+ *
+ * The server goes by the blob's type, not by the name: a WAV goes up as audio/wav, the
+ * phone's own recording as whatever the phone recorded.
+ */
+export async function uploadMedia(file: Blob, filename: string): Promise<string> {
   const form = new FormData();
-  form.append("file", file, "foto.jpg");
+  form.append("file", file, filename);
   const res = await fetch("/api/media", {
     method: "POST",
     credentials: "same-origin",
