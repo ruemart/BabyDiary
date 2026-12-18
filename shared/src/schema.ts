@@ -28,6 +28,12 @@ export const ENTRY_TYPES = [
   "solids",
   /** A dish set up under Settings — the list the solids meals point at. */
   "dish",
+  /**
+   * A recorded voice for soothing — "ganz ruhig", said once and played in a loop.
+   * Set up under Settings like a medicine or a dish: `label` is whose voice it is,
+   * `mediaId` the recording. Not an event; nothing is logged when it plays.
+   */
+  "voice",
 ] as const;
 export type EntryType = (typeof ENTRY_TYPES)[number];
 
@@ -334,6 +340,10 @@ export const entrySchema = z
           "medicineMaxPerDay",
           "Die Höchstmenge liegt unter der geplanten Anzahl",
         );
+        break;
+      case "voice":
+        require(!!e.label?.trim(), "label", "Name fehlt");
+        require(!!e.mediaId, "mediaId", "Aufnahme fehlt");
         break;
       case "dish":
         require(!!e.label?.trim(), "label", "Name fehlt");

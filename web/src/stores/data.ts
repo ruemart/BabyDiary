@@ -112,6 +112,17 @@ export const useData = defineStore("data", () => {
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
   );
 
+  /**
+   * The recorded voices for soothing, in the order they were first recorded.
+   *
+   * By id rather than by `startedAt`: recording a voice again moves its date, and the
+   * chips in the soothe sheet should not swap places because Papa re-recorded his.
+   * The ids are time-ordered (UUIDv7), so the first one recorded stays first.
+   */
+  const voices = computed(() =>
+    entries.value.filter((e) => e.type === "voice").sort((a, b) => a.id.localeCompare(b.id)),
+  );
+
   /** The most recent meal of solids, if there has been one. */
   const lastSolids = computed(() => lastOf("solids"));
 
@@ -383,6 +394,7 @@ export const useData = defineStore("data", () => {
     medicines,
     logMedicine,
     dishes,
+    voices,
     lastSolids,
     logSolids,
     syncFeedDoses,
